@@ -114,17 +114,23 @@ Dopo una modifica alle dipendenze in `server/pyproject.toml` rigenerare il lock:
 ## Deploy manuale (VPS)
 
 Architettura: browser → `https://battaglianavale.nicop.eu` → nginx sul host → `127.0.0.1:8600`
-→ container. Sulla VPS **non serve il repository**: la CI, a ogni push su `main` con test
-verdi, pubblica l'immagine su GitHub Container Registry come
-`ghcr.io/n1c0p/battaglia-navale:latest` (e `:sha-<commit>`). La VPS la scarica e basta.
+→ container. Sulla VPS **non serve il repository**: la CI pubblica l'immagine su GitHub
+Container Registry e la VPS scarica sempre una **versione esplicita** (niente `latest`):
+
+- tag git `vX.Y.Z` → immagine `ghcr.io/n1c0p/battaglia-navale:X.Y.Z` (rilascio); la CI fallisce
+  se `X.Y.Z` non coincide con la versione in `server/pyproject.toml` e `web/package.json`;
+- ogni push su `main` → immagine `:sha-<commit>`, utile per provare un commit prima di rilasciarlo.
+
+Per rilasciare: aggiornare la versione nei due manifest, commit, poi
+`git tag v0.2.0 && git push origin v0.2.0` e attendere la CI verde.
 
 Sulla VPS, in una cartella dedicata (es. `~/apps/battaglia-navale/`), servono solo:
 
 - `docker-compose.yml`: copia di [`deploy/docker-compose.yml`](deploy/docker-compose.yml);
-- `.env` (facoltativo, mai nel repo): per cambiare `ALLOWED_ORIGINS`, `LOG_LEVEL` o fissare
-  una versione con `TAG=sha-xxxxxxx`;
-- `deploy.sh` (facoltativo): copia di [`deploy/deploy.sh`](deploy/deploy.sh), fa pull, riavvio
-  e controllo di `/healthz`.
+- `.env` (mai nel repo): contiene `TAG=X.Y.Z`, la versione installata (senza, il compose non
+  parte); eventualmente anche `ALLOWED_ORIGINS` e `LOG_LEVEL`;
+- `deploy.sh`: copia di [`deploy/deploy.sh`](deploy/deploy.sh); `./deploy.sh 0.2.0` scrive la
+  versione nel `.env`, scarica l'immagine, riavvia e controlla `/healthz`.
 
 Configurazione nginx del host: [`deploy/nginx/battaglianavale.nicop.eu.conf`](deploy/nginx/battaglianavale.nicop.eu.conf)
 (redirect HTTP→HTTPS, TLS, HSTS, proxy di `/ws` con upgrade WebSocket e timeout 1 h). Definisce
@@ -141,15 +147,14 @@ Prima installazione:
 mkdir -p ~/apps/battaglia-navale && cd ~/apps/battaglia-navale
 curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy/docker-compose.yml
 curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy/deploy.sh && chmod +x deploy.sh
-docker compose pull && docker compose up -d
-curl -s http://127.0.0.1:8600/healthz
+./deploy.sh 0.1.0
 ```
 
-Aggiornamenti (dopo che la CI su `main` è verde):
+Aggiornamento o ritorno a una versione precedente (la versione deve essere già pubblicata):
 
 ```bash
 cd ~/apps/battaglia-navale
-./deploy.sh                    # oppure: docker compose pull && docker compose up -d
+./deploy.sh 0.2.0              # oppure ./deploy.sh 0.1.0 per tornare indietro
 docker image prune             # facoltativo: rimuove le immagini precedenti
 ```
 

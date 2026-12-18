@@ -2,16 +2,36 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicola Palmieri
 #
-# Aggiornamento sulla VPS, da tenere accanto a docker-compose.yml (facoltativo:
-# equivale a "docker compose pull && docker compose up -d" più il controllo).
-# Scarica l'ultima immagine da ghcr.io, riavvia il container e controlla /healthz.
-# Esce con errore se l'app non risponde 200. Il riavvio azzera le partite in corso.
+# Rilascio sulla VPS, da tenere accanto a docker-compose.yml.
+#   ./deploy.sh 0.2.0   imposta TAG=0.2.0 nel .env e installa quella versione
+#   ./deploy.sh         reinstalla la versione già indicata nel .env
+# Scarica l'immagine da ghcr.io, riavvia il container e controlla /healthz;
+# esce con errore se l'app non risponde 200. Il riavvio azzera le partite in corso.
 set -euo pipefail
 
 HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8600/healthz}"
 TIMEOUT_S="${TIMEOUT_S:-60}"
 
 cd "$(dirname "$0")"
+
+if [ $# -ge 1 ]; then
+    version="${1#v}"
+    if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$|^sha-[0-9a-f]{7}$ ]]; then
+        echo "!!  versione non valida: '$1' (attesa X.Y.Z, oppure sha-xxxxxxx)" >&2
+        exit 1
+    fi
+    touch .env
+    grep -v '^TAG=' .env > .env.tmp || true
+    echo "TAG=$version" >> .env.tmp
+    mv .env.tmp .env
+fi
+
+current="$(grep -E '^TAG=' .env 2>/dev/null | tail -1 | cut -d= -f2 || true)"
+if [ -z "$current" ]; then
+    echo "!!  nessuna versione: usa ./deploy.sh X.Y.Z" >&2
+    exit 1
+fi
+echo "==> versione $current"
 
 echo "==> docker compose pull"
 docker compose pull
@@ -22,7 +42,7 @@ docker compose up -d
 echo "==> attesa di $HEALTH_URL (max ${TIMEOUT_S}s)"
 for ((i = 0; i < TIMEOUT_S; i++)); do
     if [ "$(curl -s -o /dev/null -w '%{http_code}' "$HEALTH_URL")" = "200" ]; then
-        echo "==> OK: l'app risponde"
+        echo "==> OK: l'app risponde con la versione $current"
         docker compose ps
         exit 0
     fi

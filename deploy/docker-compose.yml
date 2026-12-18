@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicola Palmieri
 #
-# Compose di produzione: sulla VPS serve solo questo file (più un eventuale .env).
-# L'immagine è costruita e pubblicata dalla CI su GitHub Container Registry.
-# Aggiornamento: docker compose pull && docker compose up -d
+# Compose di produzione: sulla VPS servono solo questo file e un .env con la versione
+# (TAG=X.Y.Z). L'immagine è costruita e pubblicata dalla CI su GitHub Container Registry
+# a ogni rilascio (tag git vX.Y.Z). Aggiornamento: ./deploy.sh X.Y.Z
 services:
   app:
-    image: ghcr.io/n1c0p/battaglia-navale:${TAG:-latest}
+    image: ghcr.io/n1c0p/battaglia-navale:${TAG:?imposta TAG=X.Y.Z nel file .env}
     container_name: battaglianavale
     restart: unless-stopped
     ports:
