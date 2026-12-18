@@ -42,6 +42,27 @@ Note sul protocollo oltre la spec:
 - Origin non ammesso: handshake rifiutato (403 / close 1008). Rate limit superato
   ripetutamente: chiusura 1008.
 
+### Client web in locale
+
+Richiede Node 26 (LTS, vedi `web/.nvmrc`, stessa versione in CI e Docker).
+
+```bash
+cd web
+npm ci
+npm run dev        # http://localhost:5173, il WebSocket /ws va in proxy al server
+npm run lint       # oxlint + controllo tipi (tsc)
+npm test           # vitest
+npm run build      # produce web/dist, servita da FastAPI
+```
+
+Il proxy di Vite punta a `ws://localhost:8000`; per un'altra porta: `WS_TARGET=ws://localhost:8010 npm run dev`.
+Il server va avviato con `ALLOWED_ORIGINS=http://localhost:5173`.
+
+Versioni fissate in `web/package.json`, verificate con `npm view` alla creazione: React 19.3,
+Vite 8.4, TypeScript 7.1, vitest 5.1. Nota: per il lint si usa **oxlint** (default del
+template Vite attuale) invece di eslint, perché `typescript-eslint` non supporta ancora
+TypeScript 7.
+
 ### Benchmark IA
 
 ```bash
@@ -65,6 +86,14 @@ docker compose logs -f --tail=100 app   # verifica
 
 Il container ascolta solo su `127.0.0.1:8600`; l'ingresso pubblico è nginx sul host.
 Configurazione via variabili d'ambiente (vedi `.env.example`), nessun segreto nel repo.
+
+## Crediti
+
+- Font [Kalam](https://fonts.google.com/specimen/Kalam) (Indian Type Foundry) e
+  [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (Braille Institute),
+  entrambi sotto SIL Open Font License 1.1, inclusi tramite i pacchetti `@fontsource` e serviti
+  dal container stesso (nessuna CDN esterna).
+- Grafica (griglia, navi, segni, favicon) disegnata in CSS/SVG per questo progetto.
 
 ## Licenza
 
