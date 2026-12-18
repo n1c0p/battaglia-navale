@@ -1,60 +1,17 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicola Palmieri
-"""Regole di Battaglia Navale in Python puro: nessuna dipendenza web."""
+"""Griglia di un giocatore: piazzamento della flotta e colpi ricevuti."""
 
 from __future__ import annotations
 
 import random
 from collections import Counter
-from dataclasses import dataclass, field
-from typing import Literal
 
-Cell = tuple[int, int]
-ShotOutcome = Literal["miss", "hit", "sunk"]
-
-
-class GameError(Exception):
-    """Violazione delle regole. `code` coincide con i codici d'errore del protocollo."""
-
-    def __init__(self, code: str, message: str = ""):
-        super().__init__(message or code)
-        self.code = code
-
-
-@dataclass(frozen=True)
-class Rules:
-    size: int = 10
-    fleet: tuple[int, ...] = (5, 4, 3, 3, 2)
-    allow_adjacent: bool = True
-    extra_turn_on_hit: bool = False
-
-
-@dataclass
-class Ship:
-    size: int
-    r: int
-    c: int
-    horizontal: bool
-    hits: set[Cell] = field(default_factory=set)
-
-    @property
-    def cells(self) -> list[Cell]:
-        if self.horizontal:
-            return [(self.r, self.c + i) for i in range(self.size)]
-        return [(self.r + i, self.c) for i in range(self.size)]
-
-    @property
-    def sunk(self) -> bool:
-        return len(self.hits) == self.size
-
-    def to_dict(self) -> dict:
-        return {"size": self.size, "r": self.r, "c": self.c, "horizontal": self.horizontal}
-
-
-@dataclass(frozen=True)
-class ShotResult:
-    result: ShotOutcome
-    ship: Ship | None = None  # valorizzata solo se result == "sunk"
+from app.game.errors import GameError
+from app.game.rules import Rules
+from app.game.ship import Ship
+from app.game.shot_result import ShotResult
+from app.game.types import Cell, ShotOutcome
 
 
 def _touching(a: Cell, b: Cell) -> bool:
@@ -131,44 +88,3 @@ class Board:
     @property
     def all_sunk(self) -> bool:
         return bool(self.ships) and all(s.sunk for s in self.ships)
-
-
-Phase = Literal["placement", "battle", "finished"]
-
-
-class Game:
-    """Partita tra i giocatori 0 e 1. `boards[i]` è la board del giocatore i."""
-
-    def __init__(self, rules: Rules | None = None, rng: random.Random | None = None):
-        self.rules = rules = rules or Rules()
-        self.rng = rng or random.Random()
-        self.boards = [Board(rules), Board(rules)]
-        self.phase: Phase = "placement"
-        self.turn = 0
-        self.winner: int | None = None
-
-    def place(self, player: int, ships: list[Ship]) -> None:
-        if self.phase != "placement":
-            raise GameError("wrong_phase")
-        self.boards[player].place_fleet(ships)
-        if all(b.ships for b in self.boards):
-            self.phase = "battle"
-            self.turn = self.rng.randrange(2)  # chi inizia lo decide il server, a caso
-
-    def shoot(self, player: int, r: int, c: int) -> ShotResult:
-        if self.phase != "battle":
-            raise GameError("wrong_phase")
-        if player != self.turn:
-            raise GameError("not_your_turn")
-        target = self.boards[1 - player]
-        res = target.shoot(r, c)
-        if target.all_sunk:
-            self.phase = "finished"
-            self.winner = player
-        elif not (self.rules.extra_turn_on_hit and res.result != "miss"):
-            self.turn = 1 - player
-        return res
-
-    def resign(self, player: int) -> None:
-        self.phase = "finished"
-        self.winner = 1 - player

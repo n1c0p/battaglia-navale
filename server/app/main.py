@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import config
 from app.rooms import RoomManager
-from app.ws_handler import handle
+from app.ws import handle
 
 logging.basicConfig(level=config.LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
