@@ -4,10 +4,14 @@ version = "0.1.0"
 description = "Server della webapp Battaglia Navale (FastAPI + WebSocket)"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "fastapi>=0.168",
+    "uvicorn[standard]>=0.58",
+    "pydantic>=2.14",
+]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff"]
+dev = ["pytest>=9", "ruff>=0.17", "httpx2>=2.18"]
 
 [build-system]
 requires = ["setuptools>=77"]
