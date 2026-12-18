@@ -31,6 +31,10 @@ if [ -z "$current" ]; then
     echo "!!  nessuna versione: usa ./deploy.sh X.Y.Z" >&2
     exit 1
 fi
+if ! grep -qE '^ALLOWED_ORIGINS=.+' .env; then
+    echo "!!  manca ALLOWED_ORIGINS nel .env (es. ALLOWED_ORIGINS=https://tuo-dominio.example)" >&2
+    exit 1
+fi
 echo "==> versione $current"
 
 echo "==> docker compose pull"

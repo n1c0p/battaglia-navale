@@ -17,6 +17,11 @@ from app.ws_handler import handle
 
 logging.basicConfig(level=config.LOG_LEVEL, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
+if not config.ALLOWED_ORIGINS:
+    logging.getLogger("battaglianavale").warning(
+        "ALLOWED_ORIGINS vuota: tutte le connessioni WebSocket saranno rifiutate"
+    )
+
 # ponytail: stato in RAM, richiede un solo worker uvicorn (vedi SPEC §2)
 manager = RoomManager()
 

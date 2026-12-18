@@ -21,11 +21,8 @@ RULES = Rules(
     extra_turn_on_hit=_flag("EXTRA_TURN_ON_HIT", False),
 )
 
-ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.environ.get("ALLOWED_ORIGINS", "https://battaglianavale.nicop.eu").split(",")
-    if o.strip()
-]
+# Nessun default: senza ALLOWED_ORIGINS il server rifiuta ogni WebSocket (vedi main.py).
+ALLOWED_ORIGINS = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
 LOG_LEVEL = os.environ.get("LOG_LEVEL", "info").upper()
 STATIC_DIR = Path(os.environ.get("STATIC_DIR", Path(__file__).resolve().parents[2] / "web/dist"))
 

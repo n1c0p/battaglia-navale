@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicola Palmieri
 #
-# Compose di produzione: sulla VPS servono solo questo file e un .env con la versione
-# (TAG=X.Y.Z). L'immagine è costruita e pubblicata dalla CI su GitHub Container Registry
-# a ogni rilascio (tag git vX.Y.Z). Aggiornamento: ./deploy.sh X.Y.Z
+# Compose di produzione: sulla VPS servono solo questo file e un .env (modello:
+# .env.example) con almeno TAG=X.Y.Z e ALLOWED_ORIGINS. L'immagine è costruita e
+# pubblicata dalla CI su GitHub Container Registry a ogni rilascio (tag git vX.Y.Z).
+# Aggiornamento: ./deploy.sh X.Y.Z
 services:
   app:
     image: ghcr.io/n1c0p/battaglia-navale:${TAG:?imposta TAG=X.Y.Z nel file .env}
@@ -11,9 +12,7 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:8600:8000" # solo loopback: l'ingresso pubblico è nginx sul host
-    environment:
-      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://battaglianavale.nicop.eu}
-      - LOG_LEVEL=${LOG_LEVEL:-info}
+    env_file: .env # tutte le variabili (ALLOWED_ORIGINS, LOG_LEVEL, ...) vengono da qui
     read_only: true
     tmpfs:
       - /tmp

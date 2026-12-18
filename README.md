@@ -101,7 +101,7 @@ filesystem in sola lettura.
 Prova in locale:
 
 ```bash
-echo "ALLOWED_ORIGINS=http://localhost:8600" > .env   # solo in locale
+cp .env.example .env    # poi in .env: ALLOWED_ORIGINS=http://localhost:8600
 docker compose up -d --build
 curl http://127.0.0.1:8600/healthz                     # {"status":"ok",...}
 # apri http://localhost:8600
@@ -127,8 +127,10 @@ Per rilasciare: aggiornare la versione nei due manifest, commit, poi
 Sulla VPS, in una cartella dedicata (es. `~/apps/battaglia-navale/`), servono solo:
 
 - `docker-compose.yml`: copia di [`deploy/docker-compose.yml`](deploy/docker-compose.yml);
-- `.env` (mai nel repo): contiene `TAG=X.Y.Z`, la versione installata (senza, il compose non
-  parte); eventualmente anche `ALLOWED_ORIGINS` e `LOG_LEVEL`;
+- `.env` (mai nel repo, modello in [`.env.example`](.env.example)): il compose prende da qui
+  tutte le variabili. Obbligatori `TAG=X.Y.Z` (la versione installata) e `ALLOWED_ORIGINS`
+  (l'origin pubblico del sito, es. `https://tuo-dominio.example`): senza il primo il compose
+  non parte, senza il secondo il server rifiuta ogni connessione WebSocket;
 - `deploy.sh`: copia di [`deploy/deploy.sh`](deploy/deploy.sh); `./deploy.sh 0.2.0` scrive la
   versione nel `.env`, scarica l'immagine, riavvia e controlla `/healthz`.
 
@@ -147,6 +149,8 @@ Prima installazione:
 mkdir -p ~/apps/battaglia-navale && cd ~/apps/battaglia-navale
 curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy/docker-compose.yml
 curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy/deploy.sh && chmod +x deploy.sh
+curl -fsSL -o .env https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/.env.example
+nano .env                      # imposta ALLOWED_ORIGINS con il dominio vero
 ./deploy.sh 0.1.0
 ```
 
