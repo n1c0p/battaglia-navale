@@ -37,3 +37,15 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: [server, web]
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t battaglianavale:ci .
+      - name: Avvio e controllo /healthz
+        run: |
+          docker run -d --name bn --read-only --tmpfs /tmp -p 127.0.0.1:8600:8000 battaglianavale:ci
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8600/healthz && exit 0; sleep 1; done
+          docker logs bn; exit 1

@@ -74,6 +74,26 @@ Mosse medie per affondare una flotta casuale (1000 partite, seed 42): livello 1 
 livello 2 ≈ 59, livello 3 ≈ 52, livello 4 ≈ 44. Negli scontri diretti ogni livello batte
 il precedente (98%, 67%, 70%).
 
+## Docker
+
+Immagine multi-stage (`Dockerfile`): Node 26 compila `web/`, il runtime `python:3.12-slim`
+installa le dipendenze bloccate in `server/requirements.txt` e serve API e frontend con un
+solo worker uvicorn (`--ws-max-size 4096`). Il container gira come utente non root con
+filesystem in sola lettura.
+
+Prova in locale:
+
+```bash
+echo "ALLOWED_ORIGINS=http://localhost:8600" > .env   # solo in locale
+docker compose up -d --build
+curl http://127.0.0.1:8600/healthz                     # {"status":"ok",...}
+# apri http://localhost:8600
+docker compose down
+```
+
+Dopo una modifica alle dipendenze in `server/pyproject.toml` rigenerare il lock:
+`cd server && uv pip compile pyproject.toml --python-version 3.12 --python-platform x86_64-manylinux_2_28 -o requirements.txt`.
+
 ## Deploy manuale (VPS)
 
 Sulla VPS, nella cartella del repository:

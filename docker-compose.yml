@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+services:
+  app:
+    build: .
+    image: battaglianavale:latest
+    container_name: battaglianavale
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8600:8000" # solo loopback: l'ingresso pubblico è nginx sul host
+    environment:
+      - ALLOWED_ORIGINS=${ALLOWED_ORIGINS:-https://battaglianavale.nicop.eu}
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
