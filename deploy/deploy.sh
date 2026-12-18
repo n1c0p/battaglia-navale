@@ -16,8 +16,8 @@ cd "$(dirname "$0")"
 
 if [ $# -ge 1 ]; then
     version="${1#v}"
-    if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$|^sha-[0-9a-f]{7}$ ]]; then
-        echo "!!  versione non valida: '$1' (attesa X.Y.Z, oppure sha-xxxxxxx)" >&2
+    if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        echo "!!  versione non valida: '$1' (attesa X.Y.Z)" >&2
         exit 1
     fi
     touch .env

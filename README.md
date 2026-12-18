@@ -117,9 +117,10 @@ Architettura: browser → `https://battaglianavale.nicop.eu` → nginx sul host 
 → container. Sulla VPS **non serve il repository**: la CI pubblica l'immagine su GitHub
 Container Registry e la VPS scarica sempre una **versione esplicita** (niente `latest`):
 
-- tag git `vX.Y.Z` → immagine `ghcr.io/n1c0p/battaglia-navale:X.Y.Z` (rilascio); la CI fallisce
-  se `X.Y.Z` non coincide con la versione in `server/pyproject.toml` e `web/package.json`;
-- ogni push su `main` → immagine `:sha-<commit>`, utile per provare un commit prima di rilasciarlo.
+- solo i rilasci vengono pubblicati: tag git `vX.Y.Z` → immagine
+  `ghcr.io/n1c0p/battaglia-navale:X.Y.Z`. La CI fallisce se `X.Y.Z` non coincide con la versione
+  in `server/pyproject.toml` e `web/package.json`;
+- i push su `main` e le pull request eseguono test e build dell'immagine, senza pubblicarla.
 
 Per rilasciare: aggiornare la versione nei due manifest, commit, poi
 `git tag v0.2.0 && git push origin v0.2.0` e attendere la CI verde.
