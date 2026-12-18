@@ -1,6 +1,6 @@
 [project]
 name = "battaglia-navale-server"
-version = "0.1.1"
+version = "0.1.2"
 description = "Server della webapp Battaglia Navale (FastAPI + WebSocket)"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.12"
