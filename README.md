@@ -113,7 +113,7 @@ Dopo una modifica alle dipendenze in `server/pyproject.toml` rigenerare il lock:
 
 ## Deploy manuale (VPS)
 
-Architettura: browser → `https://battaglianavale.nicop.eu` → nginx sul host → `127.0.0.1:8600`
+Architettura: browser → `https://tuo-dominio.example` → nginx sul host → `127.0.0.1:8600`
 → container. Sulla VPS **non serve il repository**: la CI pubblica l'immagine su GitHub
 Container Registry e la VPS scarica sempre una **versione esplicita** (niente `latest`):
 
@@ -136,13 +136,13 @@ Sulla VPS, in una cartella dedicata (es. `~/apps/battaglia-navale/`), servono so
 - `deploy.sh`: copia di [`deploy/deploy.sh`](deploy/deploy.sh); `./deploy.sh 0.2.0` scrive la
   versione nel `.env`, scarica l'immagine, riavvia e controlla `/healthz`.
 
-Configurazione nginx del host: [`deploy/nginx/battaglianavale.nicop.eu.conf`](deploy/nginx/battaglianavale.nicop.eu.conf)
-(redirect HTTP→HTTPS, TLS, HSTS, proxy di `/ws` con upgrade WebSocket e timeout 1 h). Definisce
+Configurazione nginx del host: modello in [`deploy/nginx/battaglia-navale.conf`](deploy/nginx/battaglia-navale.conf),
+da adattare sostituendo il segnaposto `tuo-dominio.example` (redirect HTTP→HTTPS, TLS, HSTS, proxy di `/ws` con upgrade WebSocket e timeout 1 h). Definisce
 la `map $connection_upgrade`: se esiste già altrove, toglierla.
 
 Prerequisiti a carico dell'amministratore: record DNS verso la VPS, porte 80/443 aperte, porta
 8600 libera, nginx ≥ 1.25.1, certificato emesso (es. `certbot certonly --nginx -d
-battaglianavale.nicop.eu`) prima di attivare il file nginx, pacchetto GHCR pubblico (oppure
+tuo-dominio.example`) prima di attivare il file nginx, pacchetto GHCR pubblico (oppure
 `docker login ghcr.io` sulla VPS con un token `read:packages`).
 
 Il controllo di salute è nell'immagine (`HEALTHCHECK` nel `Dockerfile`), non nel compose.
@@ -167,8 +167,8 @@ docker image prune             # facoltativo: rimuove le immagini precedenti
 ```
 
 Il riavvio del container azzera le partite in corso: i client tornano alla lobby con un
-messaggio. Verifica finale: `curl -I http://battaglianavale.nicop.eu` (301),
-`curl -s https://battaglianavale.nicop.eu/healthz` (200) e, nella scheda Rete del browser,
+messaggio. Verifica finale: `curl -I http://tuo-dominio.example` (301),
+`curl -s https://tuo-dominio.example/healthz` (200) e, nella scheda Rete del browser,
 la connessione `wss://…/ws` in stato 101 che resta aperta durante la partita.
 
 ## Come si gioca
