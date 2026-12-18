@@ -9,10 +9,12 @@
 # esce con errore se l'app non risponde 200. Il riavvio azzera le partite in corso.
 set -euo pipefail
 
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8600/healthz}"
 TIMEOUT_S="${TIMEOUT_S:-60}"
 
 cd "$(dirname "$0")"
+
+# legge una variabile dal .env (formato KEY=valore)
+env_get() { grep -E "^$1=" .env 2>/dev/null | tail -1 | cut -d= -f2- || true; }
 
 if [ $# -ge 1 ]; then
     version="${1#v}"
@@ -26,15 +28,18 @@ if [ $# -ge 1 ]; then
     mv .env.tmp .env
 fi
 
-current="$(grep -E '^TAG=' .env 2>/dev/null | tail -1 | cut -d= -f2 || true)"
+current="$(env_get TAG)"
 if [ -z "$current" ]; then
     echo "!!  nessuna versione: usa ./deploy.sh X.Y.Z" >&2
     exit 1
 fi
-if ! grep -qE '^ALLOWED_ORIGINS=.+' .env; then
-    echo "!!  manca ALLOWED_ORIGINS nel .env (es. ALLOWED_ORIGINS=https://tuo-dominio.example)" >&2
-    exit 1
-fi
+for var in IMAGE HOST_BIND HOST_PORT ALLOWED_ORIGINS; do
+    if [ -z "$(env_get "$var")" ]; then
+        echo "!!  manca $var nel .env (modello: .env.example)" >&2
+        exit 1
+    fi
+done
+HEALTH_URL="http://$(env_get HOST_BIND):$(env_get HOST_PORT)/healthz"
 echo "==> versione $current"
 
 echo "==> docker compose pull"

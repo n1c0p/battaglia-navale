@@ -3,12 +3,13 @@
 services:
   app:
     build: .
-    image: battaglianavale:latest
+    image: battaglianavale:dev
     container_name: battaglianavale
     restart: unless-stopped
     ports:
-      - "127.0.0.1:8600:8000" # solo loopback: l'ingresso pubblico è nginx sul host
-    env_file: .env # tutte le variabili (ALLOWED_ORIGINS, LOG_LEVEL, ...) vengono da qui
+      # indirizzo e porta sul host vengono dal .env (in produzione: solo loopback, nginx davanti)
+      - "${HOST_BIND:?imposta HOST_BIND nel file .env}:${HOST_PORT:?imposta HOST_PORT nel file .env}:8000"
+    env_file: .env # variabili dell'app (ALLOWED_ORIGINS, LOG_LEVEL, ...)
     read_only: true
     tmpfs:
       - /tmp
@@ -16,9 +17,4 @@ services:
       - ALL
     security_opt:
       - no-new-privileges:true
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
+    # il controllo di salute è definito nell'immagine (HEALTHCHECK nel Dockerfile)

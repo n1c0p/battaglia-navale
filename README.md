@@ -128,10 +128,11 @@ Per rilasciare: aggiornare la versione nei due manifest, commit, poi
 Sulla VPS, in una cartella dedicata (es. `~/apps/battaglia-navale/`), servono solo:
 
 - `docker-compose.yml`: copia di [`deploy/docker-compose.yml`](deploy/docker-compose.yml);
-- `.env` (mai nel repo, modello in [`.env.example`](.env.example)): il compose prende da qui
-  tutte le variabili. Obbligatori `TAG=X.Y.Z` (la versione installata) e `ALLOWED_ORIGINS`
-  (l'origin pubblico del sito, es. `https://tuo-dominio.example`): senza il primo il compose
-  non parte, senza il secondo il server rifiuta ogni connessione WebSocket;
+- `.env` (mai nel repo, modello in [`.env.example`](.env.example)): il compose non contiene
+  valori legati all'ambiente e prende tutto da qui. Obbligatori: `IMAGE` e `TAG` (immagine e
+  versione installata), `HOST_BIND` e `HOST_PORT` (dove il container è raggiungibile sul host,
+  in produzione `127.0.0.1` e una porta libera), `ALLOWED_ORIGINS` (l'origin pubblico del sito,
+  es. `https://tuo-dominio.example`). Se ne manca uno, compose e `deploy.sh` si fermano;
 - `deploy.sh`: copia di [`deploy/deploy.sh`](deploy/deploy.sh); `./deploy.sh 0.2.0` scrive la
   versione nel `.env`, scarica l'immagine, riavvia e controlla `/healthz`.
 
@@ -143,6 +144,8 @@ Prerequisiti a carico dell'amministratore: record DNS verso la VPS, porte 80/443
 8600 libera, nginx ≥ 1.25.1, certificato emesso (es. `certbot certonly --nginx -d
 battaglianavale.nicop.eu`) prima di attivare il file nginx, pacchetto GHCR pubblico (oppure
 `docker login ghcr.io` sulla VPS con un token `read:packages`).
+
+Il controllo di salute è nell'immagine (`HEALTHCHECK` nel `Dockerfile`), non nel compose.
 
 Prima installazione:
 

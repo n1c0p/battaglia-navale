@@ -33,6 +33,9 @@ RUN useradd --system --uid 10001 --no-create-home app
 USER app
 
 EXPOSE 8000
+# Controllo di salute interno al container (porta dell'app, non del host)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
 # Un solo worker: le stanze vivono in RAM (SPEC §2). Frame WebSocket max 4 KB.
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", \
      "--ws-max-size", "4096", "--no-server-header"]
