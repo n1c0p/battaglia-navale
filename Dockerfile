@@ -11,6 +11,9 @@ RUN npm run build
 
 # --- Stage 2: runtime Python ---
 FROM python:3.12-slim
+LABEL org.opencontainers.image.source="https://github.com/n1c0p/battaglia-navale" \
+      org.opencontainers.image.description="Battaglia Navale online: FastAPI + React" \
+      org.opencontainers.image.licenses="GPL-3.0-or-later"
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \

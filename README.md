@@ -90,6 +90,9 @@ affondate), 500 partite: livello 1 ≈ 95, 2 ≈ 50, 3 ≈ 44, 4 ≈ 38; scontri
 
 ## Docker
 
+Il `docker-compose.yml` nella root serve per lo sviluppo: costruisce l'immagine dai sorgenti.
+In produzione si usa `deploy/docker-compose.yml`, che scarica l'immagine pubblicata.
+
 Immagine multi-stage (`Dockerfile`): Node 26 compila `web/`, il runtime `python:3.12-slim`
 installa le dipendenze bloccate in `server/requirements.txt` e serve API e frontend con un
 solo worker uvicorn (`--ws-max-size 4096`). Il container gira come utente non root con
@@ -111,45 +114,43 @@ Dopo una modifica alle dipendenze in `server/pyproject.toml` rigenerare il lock:
 ## Deploy manuale (VPS)
 
 Architettura: browser → `https://battaglianavale.nicop.eu` → nginx sul host → `127.0.0.1:8600`
-→ container. La cartella `deploy/` contiene il necessario:
+→ container. Sulla VPS **non serve il repository**: la CI, a ogni push su `main` con test
+verdi, pubblica l'immagine su GitHub Container Registry come
+`ghcr.io/n1c0p/battaglia-navale:latest` (e `:sha-<commit>`). La VPS la scarica e basta.
 
-- `deploy/nginx/battaglianavale.nicop.eu.conf`: redirect HTTP→HTTPS, TLS, proxy di `/ws`
-  (upgrade WebSocket, timeout 1 h) e del resto del sito. Definisce anche la `map`
-  `$connection_upgrade`: se esiste già altrove, toglierla.
-- `deploy/deploy.sh`: `git pull --ff-only`, `docker compose up -d --build`, poi attende
-  `http://127.0.0.1:8600/healthz` ed esce con errore (e i log) se non risponde 200.
+Sulla VPS, in una cartella dedicata (es. `~/apps/battaglia-navale/`), servono solo:
 
-Prerequisiti a carico dell'amministratore: record DNS `A` (ed eventuale `AAAA`) verso la VPS,
-porte 80/443 aperte, porta 8600 libera, nginx ≥ 1.25.1 (per `http2 on;`), certificato emesso
-(es. `certbot certonly --nginx -d battaglianavale.nicop.eu`) prima di attivare il file nginx.
+- `docker-compose.yml`: copia di [`deploy/docker-compose.yml`](deploy/docker-compose.yml);
+- `.env` (facoltativo, mai nel repo): per cambiare `ALLOWED_ORIGINS`, `LOG_LEVEL` o fissare
+  una versione con `TAG=sha-xxxxxxx`;
+- `deploy.sh` (facoltativo): copia di [`deploy/deploy.sh`](deploy/deploy.sh), fa pull, riavvio
+  e controllo di `/healthz`.
+
+Configurazione nginx del host: [`deploy/nginx/battaglianavale.nicop.eu.conf`](deploy/nginx/battaglianavale.nicop.eu.conf)
+(redirect HTTP→HTTPS, TLS, HSTS, proxy di `/ws` con upgrade WebSocket e timeout 1 h). Definisce
+la `map $connection_upgrade`: se esiste già altrove, toglierla.
+
+Prerequisiti a carico dell'amministratore: record DNS verso la VPS, porte 80/443 aperte, porta
+8600 libera, nginx ≥ 1.25.1, certificato emesso (es. `certbot certonly --nginx -d
+battaglianavale.nicop.eu`) prima di attivare il file nginx, pacchetto GHCR pubblico (oppure
+`docker login ghcr.io` sulla VPS con un token `read:packages`).
 
 Prima installazione:
 
 ```bash
-git clone https://github.com/n1c0p/battaglia-navale.git && cd battaglia-navale
-docker compose up -d --build
+mkdir -p ~/apps/battaglia-navale && cd ~/apps/battaglia-navale
+curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy/docker-compose.yml
+curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy/deploy.sh && chmod +x deploy.sh
+docker compose pull && docker compose up -d
 curl -s http://127.0.0.1:8600/healthz
-sudo cp deploy/nginx/battaglianavale.nicop.eu.conf /etc/nginx/sites-available/
-sudo ln -s /etc/nginx/sites-available/battaglianavale.nicop.eu.conf /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
 ```
 
-Aggiornamenti:
+Aggiornamenti (dopo che la CI su `main` è verde):
 
 ```bash
-./deploy/deploy.sh                       # oppure: git pull && docker compose up -d --build
-docker compose logs -f --tail=100 app   # verifica
-```
-
-Se sulla VPS i container non hanno accesso a internet (la build fallisce con
-`Temporary failure in name resolution`), creare accanto a `docker-compose.yml` un
-`docker-compose.override.yml` non versionato che fa usare alla build la rete dell'host:
-
-```yaml
-services:
-  app:
-    build:
-      network: host
+cd ~/apps/battaglia-navale
+./deploy.sh                    # oppure: docker compose pull && docker compose up -d
+docker image prune             # facoltativo: rimuove le immagini precedenti
 ```
 
 Il riavvio del container azzera le partite in corso: i client tornano alla lobby con un

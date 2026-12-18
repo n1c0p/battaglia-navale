@@ -41,11 +41,24 @@ jobs:
   docker:
     runs-on: ubuntu-latest
     needs: [server, web]
+    permissions:
+      contents: read
+      packages: write # pubblicazione su ghcr.io (solo push su main)
+    env:
+      IMAGE: ghcr.io/n1c0p/battaglia-navale
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t battaglianavale:ci .
+      - run: docker build -t "$IMAGE:ci" .
       - name: Avvio e controllo /healthz
         run: |
-          docker run -d --name bn --read-only --tmpfs /tmp -p 127.0.0.1:8600:8000 battaglianavale:ci
+          docker run -d --name bn --read-only --tmpfs /tmp -p 127.0.0.1:8600:8000 "$IMAGE:ci"
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8600/healthz && exit 0; sleep 1; done
           docker logs bn; exit 1
+      - name: Pubblicazione su GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for tag in latest "sha-${GITHUB_SHA::7}"; do
+            docker tag "$IMAGE:ci" "$IMAGE:$tag"
+            docker push "$IMAGE:$tag"
+          done
