@@ -96,16 +96,41 @@ Dopo una modifica alle dipendenze in `server/pyproject.toml` rigenerare il lock:
 
 ## Deploy manuale (VPS)
 
-Sulla VPS, nella cartella del repository:
+Architettura: browser → `https://battaglianavale.nicop.eu` → nginx sul host → `127.0.0.1:8600`
+→ container. La cartella `deploy/` contiene il necessario:
+
+- `deploy/nginx/battaglianavale.nicop.eu.conf`: redirect HTTP→HTTPS, TLS, proxy di `/ws`
+  (upgrade WebSocket, timeout 1 h) e del resto del sito. Definisce anche la `map`
+  `$connection_upgrade`: se esiste già altrove, toglierla.
+- `deploy/deploy.sh`: `git pull --ff-only`, `docker compose up -d --build`, poi attende
+  `http://127.0.0.1:8600/healthz` ed esce con errore (e i log) se non risponde 200.
+
+Prerequisiti a carico dell'amministratore: record DNS `A` (ed eventuale `AAAA`) verso la VPS,
+porte 80/443 aperte, porta 8600 libera, nginx ≥ 1.25.1 (per `http2 on;`), certificato emesso
+(es. `certbot certonly --nginx -d battaglianavale.nicop.eu`) prima di attivare il file nginx.
+
+Prima installazione:
 
 ```bash
-git pull
+git clone https://github.com/n1c0p/battaglia-navale.git && cd battaglia-navale
 docker compose up -d --build
+curl -s http://127.0.0.1:8600/healthz
+sudo cp deploy/nginx/battaglianavale.nicop.eu.conf /etc/nginx/sites-available/
+sudo ln -s /etc/nginx/sites-available/battaglianavale.nicop.eu.conf /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Aggiornamenti:
+
+```bash
+./deploy/deploy.sh                       # oppure: git pull && docker compose up -d --build
 docker compose logs -f --tail=100 app   # verifica
 ```
 
-Il container ascolta solo su `127.0.0.1:8600`; l'ingresso pubblico è nginx sul host.
-Configurazione via variabili d'ambiente (vedi `.env.example`), nessun segreto nel repo.
+Il riavvio del container azzera le partite in corso: i client tornano alla lobby con un
+messaggio. Verifica finale: `curl -I http://battaglianavale.nicop.eu` (301),
+`curl -s https://battaglianavale.nicop.eu/healthz` (200) e, nella scheda Rete del browser,
+la connessione `wss://…/ws` in stato 101 che resta aperta durante la partita.
 
 ## Crediti
 
