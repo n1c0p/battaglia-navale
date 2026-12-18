@@ -201,14 +201,14 @@ curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy
 curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy/deploy.sh && chmod +x deploy.sh
 curl -fsSL -o .env https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/.env.example
 nano .env                      # set ALLOWED_ORIGINS to the real domain
-./deploy.sh 0.1.1
+./deploy.sh 0.1.2
 ```
 
 Upgrade, or roll back to a previous version (it must already be published):
 
 ```bash
 cd ~/apps/battaglia-navale
-./deploy.sh 0.2.0              # or ./deploy.sh 0.1.1 to roll back
+./deploy.sh 0.2.0              # or ./deploy.sh 0.1.2 to roll back
 docker image prune             # optional: removes previous images
 ```
 
