@@ -1,11 +1,30 @@
 # Battaglia Navale online
 
+[![License: GPLv3+](https://img.shields.io/badge/license-GPLv3%2B-blue)](LICENSE)
+[![Release](https://img.shields.io/github/v/tag/n1c0p/battaglia-navale?label=release&color=orange)](https://github.com/n1c0p/battaglia-navale/tags)
+[![CI](https://img.shields.io/github/actions/workflow/status/n1c0p/battaglia-navale/ci.yml?branch=main&label=CI&logo=github)](https://github.com/n1c0p/battaglia-navale/actions/workflows/ci.yml)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)](server/pyproject.toml)
+[![FastAPI](https://img.shields.io/badge/FastAPI-WebSocket-009688?logo=fastapi&logoColor=white)](server/app/main.py)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](web/package.json)
+[![Vite 8](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)](web/package.json)
+[![Docker image](https://img.shields.io/badge/image-ghcr.io-2496ED?logo=docker&logoColor=white)](https://github.com/n1c0p/battaglia-navale/pkgs/container/battaglia-navale)
+
 A Battleship web app: play against the computer (AI with 4 difficulty levels) or online
 against another person through an invite link or a room code, with no install and no
 account. An authoritative FastAPI server, a React + Vite client, one Docker container behind
 nginx. The interface is in Italian (default) and English.
 
 Full specification (in Italian): [`docs/SPEC.md`](docs/SPEC.md).
+
+## Screenshots
+
+| Lobby | Fleet placement |
+|---|---|
+| ![Lobby: name, ship rule, AI level, online game](docs/screenshots/lobby.jpg) | ![Fleet placement with preview and ship list](docs/screenshots/placement.jpg) |
+| **Battle** | **How to read the game** |
+| ![Battle: hits, sunk ships, last shot circled](docs/screenshots/battle.jpg) | ![Legend window with marks and room rules](docs/screenshots/legend.jpg) |
+| **Game over** | **Mobile** |
+| ![Victory with every enemy ship sunk and certain water marked](docs/screenshots/gameover.jpg) | <img src="docs/screenshots/mobile.jpg" alt="Battle on a phone screen" width="260"> |
 
 ## How to play
 
