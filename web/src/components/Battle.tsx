@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nicola Palmieri
 import { shipName, useI18n, type Key } from '../i18n'
-import { FLEET, halo, hulls, key, label, sunkFlags } from '../state/fleet'
+import { FLEET, halo, hulls, key, label, shipCells, sunkFlags } from '../state/fleet'
 import type { GameState } from '../state/reducer'
 import type { ShipPos, ShotOutcome, SunkShip } from '../state/types'
 import { Board } from './Board'
@@ -31,7 +31,11 @@ export function Battle({ state, opponent, onShoot, onRematch, onLeave, onNewGame
 
   const mine = hulls(state.myShips)
   const sunkHulls = hulls(state.oppSunk.map(toShip), 'sunk')
-  const ghosts = gameOver ? hulls(gameOver.opponent_ships, 'ghost') : {}
+  // a fine partita: solo le navi avversarie rimaste a galla (le affondate hanno già la sagoma)
+  const afloat = (gameOver?.opponent_ships ?? []).filter(
+    (s) => !shipCells(s).every(([r, c]) => fired[key(r, c)] === 'sunk'),
+  )
+  const ghosts = hulls(afloat, 'ghost')
   const flags = sunkFlags(state.oppSunk)
   // navi non a contatto: attorno a una nave affondata c'è solo acqua
   const knownWater = new Set(
