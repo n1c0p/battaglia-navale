@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nicola Palmieri
 import { useState } from 'react'
-import { useI18n } from '../i18n'
+import { useI18n } from '../../i18n'
 
 export function Waiting({ code, onCancel }: { code: string; onCancel: () => void }) {
   const { t } = useI18n()

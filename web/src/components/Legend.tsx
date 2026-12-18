@@ -2,18 +2,9 @@
 // Copyright (C) 2026 Nicola Palmieri
 import { useRef } from 'react'
 import { useI18n, type Key } from '../i18n'
+import { LegendSample, type LegendSampleProps } from './LegendSample'
 
-/** Una casella dimostrativa con gli stessi segni della griglia. */
-function Sample({ hull, mark, last }: { hull?: string; mark?: string; last?: boolean }) {
-  return (
-    <span className={`cell sample ${last ? 'last' : ''}`} aria-hidden="true">
-      {hull !== undefined && <span className={`hull h ${hull}`} />}
-      {mark && <span className={`mark ${mark}`} />}
-    </span>
-  )
-}
-
-const ROWS: { sample: Parameters<typeof Sample>[0]; text: Key }[] = [
+const ROWS: { sample: LegendSampleProps; text: Key }[] = [
   { sample: { mark: 'miss' }, text: 'legendMiss' },
   { sample: { mark: 'hit' }, text: 'legendHit' },
   { sample: { hull: 'sunk', mark: 'sunk' }, text: 'legendSunk' },
@@ -44,7 +35,7 @@ export function Legend({ adjacent }: { adjacent: boolean }) {
         <ul>
           {rows.map((row) => (
             <li key={row.text}>
-              <Sample {...row.sample} />
+              <LegendSample {...row.sample} />
               <span>{t(row.text)}</span>
             </li>
           ))}

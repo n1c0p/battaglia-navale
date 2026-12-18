@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nicola Palmieri
 import { useEffect, useState } from 'react'
-import { shipName, useI18n } from '../i18n'
-import { canPlace, FLEET, hulls, key, randomFleet, shipCells } from '../state/fleet'
-import type { ShipPos } from '../state/types'
-import { Board } from './Board'
+import { Board } from '../../components/Board'
+import { LeaveButton } from '../../components/LeaveButton'
+import { useI18n } from '../../i18n'
+import { canPlace, FLEET, hulls, key, randomFleet, shipCells } from '../../state/fleet'
+import type { ShipPos } from '../../state/types'
+import { PlacedFleet } from './PlacedFleet'
+import { ShipPicker } from './ShipPicker'
 
 interface Props {
   placed: boolean
@@ -15,6 +18,7 @@ interface Props {
   onLeave: () => void
 }
 
+/** Piazzamento della flotta: clic, tasto R per ruotare, anteprima, disponi a caso. */
 export function Placement({
   placed,
   myShips,
@@ -32,12 +36,6 @@ export function Placement({
   const others = (except: number) => ships.filter((s, i): s is ShipPos => !!s && i !== except)
   const complete = ships.every(Boolean)
 
-  const leave = (
-    <button className="leave" onClick={() => window.confirm(t('leaveConfirm')) && onLeave()}>
-      {t('leave')}
-    </button>
-  )
-
   useEffect(() => {
     if (placed) return
     const onKey = (e: KeyboardEvent) => {
@@ -50,21 +48,7 @@ export function Placement({
   }, [placed])
 
   if (placed) {
-    const map = hulls(myShips)
-    return (
-      <section className="placement">
-        <h2>{t('placeTitle')}</h2>
-        <p role="status">{t('waitingPlacement', { nick: waitingFor ?? t('opponent') })}</p>
-        <Board
-          title={t('yourFleet')}
-          view={(r, c) => ({
-            hull: map[key(r, c)],
-            aria: map[key(r, c)] ? t('cellShip') : t('cellWater'),
-          })}
-        />
-        {leave}
-      </section>
-    )
+    return <PlacedFleet ships={myShips} waitingFor={waitingFor} onLeave={onLeave} />
   }
 
   const current = ships[sel] === null ? sel : -1
@@ -82,6 +66,16 @@ export function Placement({
       if (!list[i]) return i
     }
     return from
+  }
+
+  // Clic su una nave dell'elenco: se era posata torna in mano
+  function pick(i: number) {
+    if (ships[i]) {
+      const next = ships.slice()
+      next[i] = null
+      setShips(next)
+    }
+    setSel(i)
   }
 
   function onCell(r: number, c: number) {
@@ -126,30 +120,7 @@ export function Placement({
           }}
         />
         <div className="dock">
-          <ol className="fleet-list">
-            {FLEET.map((size, i) => (
-              <li key={i}>
-                <button
-                  type="button"
-                  className={`ship-pick ${i === current ? 'current' : ''} ${ships[i] ? 'done' : ''}`}
-                  aria-pressed={i === current}
-                  onClick={() => {
-                    if (ships[i]) {
-                      const next = ships.slice()
-                      next[i] = null
-                      setShips(next)
-                    }
-                    setSel(i)
-                  }}
-                >
-                  <span className="ship-name">{shipName(t, i)}</span>
-                  <span className="pips" aria-hidden="true">
-                    {'■'.repeat(size)}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ol>
+          <ShipPicker ships={ships} current={current} onPick={pick} />
           <p className="orientation" aria-live="polite">
             {horizontal ? t('horizontal') : t('vertical')}
           </p>
@@ -181,7 +152,7 @@ export function Placement({
           </div>
         </div>
       </div>
-      {leave}
+      <LeaveButton onLeave={onLeave} />
     </section>
   )
 }

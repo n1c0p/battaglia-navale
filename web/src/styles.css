@@ -576,6 +576,7 @@ input::placeholder {
 
 .rule-line {
   font-size: 0.95rem;
+  margin: 0 0 0.75rem;
 }
 
 .link-button {
