@@ -34,13 +34,22 @@ deve girare con **un solo worker**: le stanze vivono in RAM. Variabili d'ambient
 
 Note sul protocollo oltre la spec:
 - `room_joined` contiene anche `level` (null in PvP).
+- `opponent_left` (server → client): a partita finita l'avversario è uscito o ha perso la
+  connessione, quindi la rivincita non è possibile; se rientra arriva `opponent_reconnected`.
+  Una `rematch` verso un avversario assente riceve `error` `wrong_phase`.
 - `state` (dopo `resume`) contiene: `code`, `you`, `mode`, `level`, `phase`, `nick`,
   `opponent_nick`, `opponent_connected`, `placed`, `my_ships`, `shots_received`,
-  `shots_fired`, `opponent_sunk` (`[{size, cells}]`), `turn`, `rematch_offered` e,
+  `shots_fired`, `opponent_sunk` (`[{size, cells}]`), `turn`, `rematch_offered`,
+  `rematch_sent` e,
   a partita finita, `game_over` (stesso contenuto del messaggio omonimo).
 - Una connessione sostituita da un `resume` su un'altra scheda viene chiusa con codice 4000.
 - Origin non ammesso: handshake rifiutato (403 / close 1008). Rate limit superato
   ripetutamente: chiusura 1008.
+
+Risposte HTTP: `Content-Security-Policy` (solo risorse dello stesso sito, WebSocket verso gli
+origin in `ALLOWED_ORIGINS`), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`;
+`index.html` con `Cache-Control: no-cache`, file in `/assets/` (nome con hash) in cache per un
+anno. nginx aggiunge `Strict-Transport-Security`.
 
 ### Client web in locale
 
@@ -132,13 +141,25 @@ messaggio. Verifica finale: `curl -I http://battaglianavale.nicop.eu` (301),
 `curl -s https://battaglianavale.nicop.eu/healthz` (200) e, nella scheda Rete del browser,
 la connessione `wss://…/ws` in stato 101 che resta aperta durante la partita.
 
+## Come si gioca
+
+- **Contro il computer**: scegli il livello (Facile, Medio, Difficile, Esperto) e premi Gioca.
+- **Contro un amico**: "Crea partita online" e manda il link `/r/CODICE` (o il codice).
+- Piazzamento con mouse, tocco o tastiera (frecce + Invio, R per ruotare), oppure "Disponi a caso".
+- A fine partita: Rivincita (in PvP serve il sì di entrambi) o Torna alla lobby.
+- Se la connessione cade, il client si ricollega da solo e riprende la partita; ricaricare la
+  pagina fa lo stesso. L'avversario ha 60 secondi per rientrare, poi la partita è persa a tavolino.
+- Suoni (colpo, affondamento, vittoria) sintetizzati nel browser, disattivati di default.
+- Nel browser si salvano solo nickname e token di sessione: lingua e suoni valgono per la visita.
+
 ## Crediti
 
 - Font [Kalam](https://fonts.google.com/specimen/Kalam) (Indian Type Foundry) e
   [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (Braille Institute),
   entrambi sotto SIL Open Font License 1.1, inclusi tramite i pacchetti `@fontsource` e serviti
   dal container stesso (nessuna CDN esterna).
-- Grafica (griglia, navi, segni, favicon) disegnata in CSS/SVG per questo progetto.
+- Grafica (griglia, navi, segni, favicon) disegnata in CSS/SVG e suoni sintetizzati con
+  Web Audio per questo progetto: nessun asset di terze parti.
 
 ## Licenza
 
