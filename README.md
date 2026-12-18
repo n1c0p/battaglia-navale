@@ -1,3 +1,5 @@
+**English** | [Italiano](README.it.md)
+
 # Battaglia Navale online
 
 [![License: GPLv3+](https://img.shields.io/badge/license-GPLv3%2B-blue)](LICENSE)
@@ -14,7 +16,7 @@ against another person through an invite link or a room code, with no install an
 account. An authoritative FastAPI server, a React + Vite client, one Docker container behind
 nginx. The interface is in Italian (default) and English.
 
-Full specification (in Italian): [`docs/SPEC.md`](docs/SPEC.md).
+Full specification: [English](docs/SPEC.en.md) | [Italiano (original)](docs/SPEC.md).
 
 ## Screenshots
 
@@ -65,7 +67,7 @@ cd server
 ALLOWED_ORIGINS=http://localhost:5173 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
-Endpoints: `GET /healthz` and the WebSocket `GET /ws` (protocol v1, `docs/SPEC.md` §6). The
+Endpoints: `GET /healthz` and the WebSocket `GET /ws` (protocol v1, [spec](docs/SPEC.en.md) §6). The
 server must run with **a single worker**: rooms live in memory. Environment variables are listed
 in `.env.example`; without `ALLOWED_ORIGINS` every WebSocket connection is refused.
 
