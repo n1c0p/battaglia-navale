@@ -83,6 +83,9 @@ def pvp_battle(connect):
 def test_healthz(client):
     r = client.get("/healthz")
     assert r.status_code == 200 and r.json()["status"] == "ok"
+    assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
+    assert r.headers["x-content-type-options"] == "nosniff"
+    assert r.headers["cache-control"] == "no-cache"
 
 
 def test_origin_rejected(connect):
@@ -289,3 +292,33 @@ def test_cleanup(connect):
     assert manager.rooms == {}
     a.send_json({"t": "place", "ships": FLEET})
     assert expect(a, "error")["code"] == "room_not_found"
+
+
+def test_opponent_left_blocks_rematch(connect):
+    a, b, *_ = pvp_battle(connect)
+    a.send_json({"t": "leave"})
+    expect(b, "game_over")
+    expect(b, "opponent_left")
+    b.send_json({"t": "rematch"})
+    assert expect(b, "error")["code"] == "wrong_phase"
+
+
+def test_disconnect_after_game_over_and_back(connect):
+    a, b, ja, jb, *_ = pvp_battle(connect)
+    a.send_json({"t": "leave"})  # partita finita, poi B cade e rientra
+    expect(b, "game_over")
+    a2 = connect()
+    a2.send_json({"t": "resume", "code": ja["code"], "token": ja["token"]})
+    state = expect(a2, "state")
+    assert state["phase"] == "finished" and state["game_over"]["winner"] == "opp"
+    b.close()
+    expect(a2, "opponent_left")
+    b2 = connect()
+    b2.send_json({"t": "resume", "code": jb["code"], "token": jb["token"]})
+    assert expect(b2, "state")["rematch_sent"] is False
+    expect(a2, "opponent_reconnected")
+    a2.send_json({"t": "rematch"})
+    expect(b2, "rematch_offered")
+    b2.send_json({"t": "rematch"})
+    expect(a2, "rematch_start")
+    assert expect(b2, "phase")["phase"] == "placement"

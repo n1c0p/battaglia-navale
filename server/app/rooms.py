@@ -148,7 +148,7 @@ class Room:
             p.grace_task.cancel()
             p.grace_task = None
         other = self.players[1 - i]
-        if was_away and other and self.phase in ACTIVE:
+        if was_away and other and self.phase in (*ACTIVE, "finished"):
             await other.send({"t": "opponent_reconnected"})
         await p.send(self.snapshot(i))
 
@@ -157,11 +157,14 @@ class Room:
         if p is None or p.conn is not conn:
             return  # connessione già sostituita da un resume
         p.conn = None
+        other = self.players[1 - i]
         if self.phase in ACTIVE and not p.left:
-            other = self.players[1 - i]
             if other:
                 await other.send({"t": "opponent_disconnected", "grace_s": config.GRACE_S})
             p.grace_task = self._spawn(self._grace_expired(i, self.game))
+        elif self.phase == "finished" and other and not p.left:
+            p.rematch = False
+            await other.send({"t": "opponent_left"})  # niente rivincita possibile
 
     async def _grace_expired(self, i: int, game: Game) -> None:
         await asyncio.sleep(config.GRACE_S)
@@ -178,6 +181,10 @@ class Room:
         p = self.players[i]
         p.conn = None
         p.left = True
+        p.rematch = False
+        other = self.players[1 - i]
+        if other and self.mode == "pvp":
+            await other.send({"t": "opponent_left"})
         return all(p.left for _, p in self.humans())
 
     # --- partita ----------------------------------------------------------
@@ -256,6 +263,9 @@ class Room:
     async def rematch(self, i: int) -> None:
         if self.phase != "finished":
             raise GameError("wrong_phase", "la partita non è finita")
+        other = self.players[1 - i]
+        if self.mode == "pvp" and (other is None or other.conn is None):
+            raise GameError("wrong_phase", "l'avversario ha lasciato la partita")
         self.players[i].rematch = True
         humans = self.humans()
         if all(p.rematch for _, p in humans) and (self.mode == "ai" or len(humans) == 2):
@@ -289,6 +299,7 @@ class Room:
             "opponent_sunk": [_sunk(s) for s in theirs.ships if s.sunk],
             "turn": _who(i, g.turn) if g.phase == "battle" else None,
             "rematch_offered": bool(other and other.rematch),
+            "rematch_sent": self.players[i].rematch,
         }
         if g.phase == "finished":
             state["game_over"] = self._game_over(i)

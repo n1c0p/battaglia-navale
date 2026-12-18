@@ -7,7 +7,7 @@ import contextlib
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket
+from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -37,6 +37,37 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+def _ws_origin(origin: str) -> str:
+    return origin.replace("https://", "wss://", 1).replace("http://", "ws://", 1)
+
+
+CSP = "; ".join(
+    [
+        "default-src 'self'",
+        "connect-src 'self' " + " ".join(_ws_origin(o) for o in config.ALLOWED_ORIGINS),
+        "img-src 'self' data:",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+    ]
+)
+
+
+@app.middleware("http")
+async def security_and_cache_headers(request: Request, call_next):
+    response = await call_next(request)
+    h = response.headers
+    h.setdefault("X-Content-Type-Options", "nosniff")
+    h.setdefault("Referrer-Policy", "no-referrer")
+    h.setdefault("Content-Security-Policy", CSP)
+    # file con hash nel nome: cache lunga; tutto il resto (index.html) va rivalidato a ogni deploy
+    if request.url.path.startswith("/assets/") and response.status_code == 200:
+        h["Cache-Control"] = "public, max-age=31536000, immutable"
+    else:
+        h.setdefault("Cache-Control", "no-cache")
+    return response
 
 
 @app.get("/healthz")
