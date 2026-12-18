@@ -31,3 +31,6 @@ coverage/
 
 # Configurazione locale di Claude Code
 .claude/
+
+# Override locali di Docker Compose (es. rete di build sulla VPS)
+docker-compose.override.yml

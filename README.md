@@ -141,6 +141,17 @@ Aggiornamenti:
 docker compose logs -f --tail=100 app   # verifica
 ```
 
+Se sulla VPS i container non hanno accesso a internet (la build fallisce con
+`Temporary failure in name resolution`), creare accanto a `docker-compose.yml` un
+`docker-compose.override.yml` non versionato che fa usare alla build la rete dell'host:
+
+```yaml
+services:
+  app:
+    build:
+      network: host
+```
+
 Il riavvio del container azzera le partite in corso: i client tornano alla lobby con un
 messaggio. Verifica finale: `curl -I http://battaglianavale.nicop.eu` (301),
 `curl -s https://battaglianavale.nicop.eu/healthz` (200) e, nella scheda Rete del browser,
