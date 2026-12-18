@@ -1,6 +1,6 @@
 # Battaglia Navale online — Specifica di progetto
 
-Documento da usare come istruzione iniziale per Claude Code. Obiettivo: realizzare una **webapp di Battaglia Navale** con partita contro il computer (IA a più livelli) e **partita online contro un avversario reale**, pubblicata su **https://battaglianavale.nicop.eu**, in esecuzione su **Docker** dietro un **nginx già attivo** sulla VPS.
+Documento da usare come istruzione iniziale per Claude Code. Obiettivo: realizzare una **webapp di Battaglia Navale** con partita contro il computer (IA a più livelli) e **partita online contro un avversario reale**, pubblicata su **https://tuo-dominio.example**, in esecuzione su **Docker** dietro un **nginx già attivo** sulla VPS.
 
 Lavora per tappe (sezione 12), fai commit piccoli e frequenti, e fermati a chiedere solo per le "Decisioni aperte" (sezione 13) se non esiste un default.
 
@@ -64,7 +64,7 @@ battaglianavale/
 ├── .env.example                 # solo nomi e valori di esempio, niente segreti
 ├── .github/workflows/ci.yml
 ├── deploy/                      # VERSIONATA: tutto il necessario per il rilascio
-│   ├── nginx/battaglianavale.nicop.eu.conf
+│   ├── nginx/battaglia-navale.conf
 │   └── deploy.sh                # git pull + docker compose up -d --build + controllo /healthz
 ├── guide-vps/                   # SOLO LOCALE, NON versionata (vedi 11b): non creare né toccare
 ├── server/
@@ -165,7 +165,7 @@ Endpoint: `GET /ws` (upgrade a WebSocket). Messaggi **JSON**, un oggetto per fra
 
 ### Ciclo tipico PvP
 
-1. A: `create_room` → `room_joined{code}`. A condivide il link `https://battaglianavale.nicop.eu/r/CODICE`.
+1. A: `create_room` → `room_joined{code}`. A condivide il link `https://tuo-dominio.example/r/CODICE`.
 2. B: `join_room` → entrambi ricevono `opponent_joined` e `phase: placement`.
 3. A e B: `place` → ciascuno riceve `placement_ok`; quando entrambi sono pronti: `phase: battle` + `battle_start` + `turn`.
 4. Si alternano `shoot` → `shot_result` (a entrambi) → `turn`.
@@ -204,7 +204,7 @@ Dettagli:
 
 ## 9. Sicurezza e robustezza
 
-- **Controllo `Origin`** sull'handshake WebSocket: accetta solo `https://battaglianavale.nicop.eu` (lista in `ALLOWED_ORIGINS`; in sviluppo anche `http://localhost:5173`). CORS non protegge i WebSocket, quindi il controllo va fatto a mano.
+- **Controllo `Origin`** sull'handshake WebSocket: accetta solo `https://tuo-dominio.example` (lista in `ALLOWED_ORIGINS`; in sviluppo anche `http://localhost:5173`). CORS non protegge i WebSocket, quindi il controllo va fatto a mano.
 - **Rate limiting** per connessione (es. 20 messaggi/s con burst 40); oltre → `rate_limited` e chiusura dopo ripetute violazioni.
 - Validazione rigorosa dei payload (pydantic), dimensione massima dei frame, nickname **1-20 caratteri**, ripulito da caratteri di controllo. Il client renderizza i nick come **testo** (mai `dangerouslySetInnerHTML`).
 - Nessun dato personale: niente account, niente email. Nel browser si salvano solo `nick` e token di sessione in `localStorage`. Nessun cookie, nessun tracking.
@@ -246,7 +246,7 @@ services:
     ports:
       - "127.0.0.1:8600:8000"   # porta host scelta: 8600
     environment:
-      - ALLOWED_ORIGINS=https://battaglianavale.nicop.eu
+      - ALLOWED_ORIGINS=https://tuo-dominio.example
       - LOG_LEVEL=info
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"]
@@ -257,7 +257,7 @@ services:
 
 La porta è esposta **solo su 127.0.0.1**: l'unico ingresso pubblico è nginx.
 
-### nginx (`deploy/nginx/battaglianavale.nicop.eu.conf`)
+### nginx (`deploy/nginx/battaglia-navale.conf`)
 
 nginx è **già attivo sul host** della VPS (installato sul sistema, non in Docker) con altri siti: va fornito solo il file di configurazione del nuovo host, da adattare alla convenzione esistente (`sites-available`/`conf.d`). Non toccare la configurazione degli altri siti. Indicativo:
 
@@ -268,7 +268,7 @@ nginx è **già attivo sul host** della VPS (installato sul sistema, non in Dock
 server {
     listen 80;
     listen [::]:80;
-    server_name battaglianavale.nicop.eu;
+    server_name tuo-dominio.example;
     return 301 https://$host$request_uri;
 }
 
@@ -276,11 +276,11 @@ server {
     listen 443 ssl;
     listen [::]:443 ssl;
     http2 on;
-    server_name battaglianavale.nicop.eu;
+    server_name tuo-dominio.example;
 
     # Certificato: stesso metodo già usato per gli altri siti (es. certbot)
-    ssl_certificate     /etc/letsencrypt/live/battaglianavale.nicop.eu/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/battaglianavale.nicop.eu/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/tuo-dominio.example/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/tuo-dominio.example/privkey.pem;
 
     client_max_body_size 16k;
 
@@ -307,7 +307,7 @@ server {
 }
 ```
 
-Prerequisiti esterni (a carico dell'utente, non di Claude Code): record DNS `A` (e `AAAA` se usato) di `battaglianavale.nicop.eu` verso la VPS; emissione del certificato TLS; verifica della porta host libera; `nginx -t && nginx -s reload`.
+Prerequisiti esterni (a carico dell'utente, non di Claude Code): record DNS `A` (e `AAAA` se usato) di `tuo-dominio.example` verso la VPS; emissione del certificato TLS; verifica della porta host libera; `nginx -t && nginx -s reload`.
 
 ### Aggiornamento
 
@@ -359,7 +359,7 @@ coverage/
 ```
 
 - **Due cartelle diverse, non confonderle.**
-  - `deploy/` è **versionata** e contiene il necessario per il rilascio: la configurazione nginx (`deploy/nginx/battaglianavale.nicop.eu.conf`, senza segreti) e `deploy/deploy.sh`, script minimo che esegue `git pull`, `docker compose up -d --build` e verifica `http://127.0.0.1:8600/healthz` (esce con errore se non risponde 200). Non è inclusa nell'immagine Docker (`.dockerignore`).
+  - `deploy/` è **versionata** e contiene il necessario per il rilascio: la configurazione nginx (`deploy/nginx/battaglia-navale.conf`, senza segreti) e `deploy/deploy.sh`, script minimo che esegue `git pull`, `docker compose up -d --build` e verifica `http://127.0.0.1:8600/healthz` (esce con errore se non risponde 200). Non è inclusa nell'immagine Docker (`.dockerignore`).
   - `guide-vps/` **non è versionata**: contiene la guida di deploy scritta a mano dall'utente (`DEPLOY-VPS.md`). È in `.gitignore` e `.dockerignore` fin dal primo commit. **Non creare, modificare, spostare né committare nulla in `guide-vps/`** e non farvi riferimento da codice, CI o Docker.
 - **Nessun segreto nel codice né nel repo**: niente password, token, chiavi private, certificati. Configurazione solo via variabili d'ambiente. `.env.example` elenca i nomi delle variabili (es. `ALLOWED_ORIGINS`, `LOG_LEVEL`) con valori d'esempio innocui. Il vero `.env`, se serve, vive solo sulla VPS e non è tracciato.
 - `.dockerignore` coerente: esclude `.git`, `node_modules`, `.venv`, `__pycache__`, `.env*`, `web/dist`, `deploy`, `guide-vps`.
@@ -406,7 +406,7 @@ Dopo ogni tappa: test verdi, commit, breve nota nel README se cambia qualcosa pe
 
 - `docker compose up --build` avvia l'app; `GET /healthz` risponde 200.
 - Partita completa contro l'IA a ciascun livello, dall'inizio alla fine, senza errori.
-- Due browser su dispositivi diversi giocano una partita completa tramite link di invito su `https://battaglianavale.nicop.eu`.
+- Due browser su dispositivi diversi giocano una partita completa tramite link di invito su `https://tuo-dominio.example`.
 - Un client che prova a sparare fuori turno, due volte sulla stessa cella, o con payload malformato riceve un errore e la partita non si corrompe.
 - Chiudere e riaprire la scheda a metà partita permette di riprendere la stessa partita (`resume`).
 - Ispezionando il traffico WebSocket, **non è possibile ricavare** la posizione delle navi avversarie prima della fine.
