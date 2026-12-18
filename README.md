@@ -1,203 +1,213 @@
 # Battaglia Navale online
 
-Webapp di Battaglia Navale: partita contro il computer (IA a 4 livelli) e partita online
-contro un'altra persona tramite link o codice stanza. Server FastAPI autorevole, client
-React + Vite, un solo container Docker dietro nginx.
+A Battleship web app: play against the computer (AI with 4 difficulty levels) or online
+against another person through an invite link or a room code, with no install and no
+account. An authoritative FastAPI server, a React + Vite client, one Docker container behind
+nginx. The interface is in Italian (default) and English.
 
-Specifica completa: [`docs/SPEC.md`](docs/SPEC.md).
+Full specification (in Italian): [`docs/SPEC.md`](docs/SPEC.md).
 
-## Struttura
+## How to play
 
-- `server/` — FastAPI, logica di gioco (`game.py`) e IA (`ai.py`) in Python puro, test pytest.
-- `web/` — client React + TypeScript + Vite.
-- `deploy/` — configurazione nginx e script di deploy.
+- **Rule**: in the lobby you choose whether ships may touch (default: yes). It applies to the
+  game you create, online too; whoever joins through the link sees the rule during placement
+  and battle.
+- **Against the computer**: pick a level (Easy, Medium, Hard, Expert) and press Play.
+- **Against a friend**: "Create online game" and send the `/r/CODE` link (or just the code).
+- Place ships with mouse, touch or keyboard (arrows + Enter, R to rotate), or "Place randomly".
+- **How to read the game**: the link under the turn indicator opens a window with the legend
+  (water, hit, sunk, last shot, certain water) and the rules of the room.
+- When the game ends: Rematch (online, both players must agree) or Back to lobby.
+- If the connection drops, the client reconnects by itself and resumes the game; reloading the
+  page does the same. A disconnected opponent has 60 seconds to come back, then loses by default.
+- Optional sounds (hit, sunk, victory), synthesized in the browser, off by default.
+- The browser stores only the nickname and the session token: language and sounds last for the
+  current visit.
 
-## Sviluppo
+## Project layout
+
+- `server/`: FastAPI; game logic (`game.py`) and AI (`ai.py`) in plain Python, tested with pytest.
+- `web/`: React + TypeScript + Vite client, tested with vitest.
+- `deploy/`: production compose file, deploy script, nginx template.
+
+## Development
 
 ```bash
 cd server
-uv venv -p 3.12 .venv            # oppure: python3.12 -m venv .venv
-uv pip install -e ".[dev]"       # oppure: .venv/bin/pip install -e ".[dev]"
+uv venv -p 3.12 .venv            # or: python3.12 -m venv .venv
+uv pip install -e ".[dev]"       # or: .venv/bin/pip install -e ".[dev]"
 .venv/bin/ruff check . && .venv/bin/pytest
 ```
 
-### Server in locale
+### Local server
 
 ```bash
 cd server
 ALLOWED_ORIGINS=http://localhost:5173 .venv/bin/uvicorn app.main:app --reload --port 8000
 ```
 
-Endpoint: `GET /healthz`, WebSocket `GET /ws` (protocollo v1, `docs/SPEC.md` §6). Il server
-deve girare con **un solo worker**: le stanze vivono in RAM. Variabili d'ambiente in
-`.env.example`.
+Endpoints: `GET /healthz` and the WebSocket `GET /ws` (protocol v1, `docs/SPEC.md` §6). The
+server must run with **a single worker**: rooms live in memory. Environment variables are listed
+in `.env.example`; without `ALLOWED_ORIGINS` every WebSocket connection is refused.
 
-Note sul protocollo oltre la spec:
-- `create_room` accetta `adjacent` (bool, facoltativo): se le navi possono toccarsi in quella
-  stanza. Se manca vale `ALLOW_ADJACENT_SHIPS`. `room_joined` e `state` lo riportano.
-- `room_joined` contiene anche `level` (null in PvP).
-- `opponent_left` (server → client): a partita finita l'avversario è uscito o ha perso la
-  connessione, quindi la rivincita non è possibile; se rientra arriva `opponent_reconnected`.
-  Una `rematch` verso un avversario assente riceve `error` `wrong_phase`.
-- `state` (dopo `resume`) contiene: `code`, `you`, `mode`, `level`, `phase`, `nick`,
-  `opponent_nick`, `opponent_connected`, `placed`, `my_ships`, `shots_received`,
+Protocol notes beyond the spec:
+- `create_room` accepts an optional `adjacent` (bool): whether ships may touch in that room.
+  When omitted, `ALLOW_ADJACENT_SHIPS` applies. `room_joined` and `state` report it.
+- `room_joined` also carries `level` (null in PvP).
+- `opponent_left` (server → client): after the game ended the opponent left or lost the
+  connection, so a rematch is not possible; if they come back, `opponent_reconnected` follows.
+  A `rematch` towards an absent opponent gets `error` `wrong_phase`.
+- `state` (after `resume`) contains: `code`, `you`, `mode`, `level`, `adjacent`, `phase`,
+  `nick`, `opponent_nick`, `opponent_connected`, `placed`, `my_ships`, `shots_received`,
   `shots_fired`, `opponent_sunk` (`[{size, cells}]`), `turn`, `rematch_offered`,
-  `rematch_sent` e,
-  a partita finita, `game_over` (stesso contenuto del messaggio omonimo).
-- Una connessione sostituita da un `resume` su un'altra scheda viene chiusa con codice 4000.
-- Origin non ammesso: handshake rifiutato (403 / close 1008). Rate limit superato
-  ripetutamente: chiusura 1008.
+  `rematch_sent` and, once the game is over, `game_over` (same content as that message).
+- A connection replaced by a `resume` from another tab is closed with code 4000.
+- Origin not allowed: handshake refused (403 / close 1008). Repeated rate-limit violations:
+  close 1008.
 
-Risposte HTTP: `Content-Security-Policy` (solo risorse dello stesso sito, WebSocket verso gli
-origin in `ALLOWED_ORIGINS`), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`;
-`index.html` con `Cache-Control: no-cache`, file in `/assets/` (nome con hash) in cache per un
-anno. nginx aggiunge `Strict-Transport-Security`.
+HTTP responses: `Content-Security-Policy` (same-site resources only, WebSocket towards the
+origins in `ALLOWED_ORIGINS`), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`;
+`index.html` with `Cache-Control: no-cache`, files in `/assets/` (hashed names) cached for a
+year. nginx adds `Strict-Transport-Security`.
 
-### Client web in locale
+### Local web client
 
-Richiede Node 26 (LTS, vedi `web/.nvmrc`, stessa versione in CI e Docker).
+Requires Node 26 (LTS, see `web/.nvmrc`; the same version is used in CI and Docker).
 
 ```bash
 cd web
 npm ci
-npm run dev        # http://localhost:5173, il WebSocket /ws va in proxy al server
-npm run lint       # oxlint + controllo tipi (tsc)
+npm run dev        # http://localhost:5173, the /ws WebSocket is proxied to the server
+npm run lint       # oxlint + type check (tsc)
 npm test           # vitest
-npm run build      # produce web/dist, servita da FastAPI
+npm run build      # produces web/dist, served by FastAPI
 ```
 
-Il proxy di Vite punta a `ws://localhost:8000`; per un'altra porta: `WS_TARGET=ws://localhost:8010 npm run dev`.
-Il server va avviato con `ALLOWED_ORIGINS=http://localhost:5173`.
+The Vite proxy targets `ws://localhost:8000`; for another port:
+`WS_TARGET=ws://localhost:8010 npm run dev`. Start the server with
+`ALLOWED_ORIGINS=http://localhost:5173`.
 
-Versioni fissate in `web/package.json`, verificate con `npm view` alla creazione: React 19.3,
-Vite 8.4, TypeScript 7.1, vitest 5.1. Nota: per il lint si usa **oxlint** (default del
-template Vite attuale) invece di eslint, perché `typescript-eslint` non supporta ancora
-TypeScript 7.
+Versions are pinned in `web/package.json` and were checked with `npm view` when the client was
+created: React 19.3, Vite 8.4, TypeScript 7.1, vitest 5.1. Linting uses **oxlint** (the default
+of the current Vite template) instead of eslint, because `typescript-eslint` does not support
+TypeScript 7 yet.
 
-### Benchmark IA
+### AI benchmark
 
 ```bash
 cd server
 .venv/bin/python scripts/benchmark_ai.py -n 1000
 ```
 
-Mosse medie per affondare una flotta casuale (1000 partite, seed 42): livello 1 ≈ 95,
-livello 2 ≈ 59, livello 3 ≈ 52, livello 4 ≈ 44. Negli scontri diretti ogni livello batte
-il precedente (98%, 67%, 70%).
+Average shots needed to sink a random fleet (1000 games, seed 42): level 1 ≈ 95, level 2 ≈ 59,
+level 3 ≈ 52, level 4 ≈ 44. In head-to-head games each level beats the previous one
+(98%, 67%, 70%).
 
-Con `--no-adjacent` (navi mai a contatto; i livelli 2-4 escludono l'acqua attorno alle navi
-affondate), 500 partite: livello 1 ≈ 95, 2 ≈ 50, 3 ≈ 44, 4 ≈ 38; scontri diretti 100%, 69%, 76%.
+With `--no-adjacent` (ships never touch; levels 2-4 skip the water around sunk ships),
+500 games: level 1 ≈ 95, 2 ≈ 50, 3 ≈ 44, 4 ≈ 38; head-to-head 100%, 69%, 76%.
 
 ## Docker
 
-Il `docker-compose.yml` nella root serve per lo sviluppo: costruisce l'immagine dai sorgenti.
-In produzione si usa `deploy/docker-compose.yml`, che scarica l'immagine pubblicata.
+The root `docker-compose.yml` is for development: it builds the image from source. Production
+uses `deploy/docker-compose.yml`, which pulls the published image. Neither file contains
+environment-specific values: everything comes from `.env` (template: `.env.example`).
 
-Immagine multi-stage (`Dockerfile`): Node 26 compila `web/`, il runtime `python:3.12-slim`
-installa le dipendenze bloccate in `server/requirements.txt` e serve API e frontend con un
-solo worker uvicorn (`--ws-max-size 4096`). Il container gira come utente non root con
-filesystem in sola lettura.
+Multi-stage image (`Dockerfile`): Node 26 builds `web/`, the `python:3.12-slim` runtime installs
+the dependencies pinned in `server/requirements.txt` and serves API and frontend with a single
+uvicorn worker (`--ws-max-size 4096`). The container runs as a non-root user with a read-only
+filesystem; the health check is defined in the image (`HEALTHCHECK`).
 
-Prova in locale:
+Local run:
 
 ```bash
-cp .env.example .env    # poi in .env: ALLOWED_ORIGINS=http://localhost:8600
+cp .env.example .env    # then in .env: ALLOWED_ORIGINS=http://localhost:8600
 docker compose up -d --build
 curl http://127.0.0.1:8600/healthz                     # {"status":"ok",...}
-# apri http://localhost:8600
+# open http://localhost:8600
 docker compose down
 ```
 
-Dopo una modifica alle dipendenze in `server/pyproject.toml` rigenerare il lock:
+After changing dependencies in `server/pyproject.toml`, regenerate the lock file:
 `cd server && uv pip compile pyproject.toml --python-version 3.12 --python-platform x86_64-manylinux_2_28 -o requirements.txt`.
 
-## Deploy manuale (VPS)
+## Releases
 
-Architettura: browser → `https://tuo-dominio.example` → nginx sul host → `127.0.0.1:8600`
-→ container. Sulla VPS **non serve il repository**: la CI pubblica l'immagine su GitHub
-Container Registry e la VPS scarica sempre una **versione esplicita** (niente `latest`):
+Only releases are published to GitHub Container Registry, always with an explicit version
+(no `latest`):
 
-- solo i rilasci vengono pubblicati: tag git `vX.Y.Z` → immagine
-  `ghcr.io/n1c0p/battaglia-navale:X.Y.Z`. La CI fallisce se `X.Y.Z` non coincide con la versione
-  in `server/pyproject.toml` e `web/package.json`;
-- i push su `main` e le pull request eseguono test e build dell'immagine, senza pubblicarla.
+- a git tag `vX.Y.Z` → image `ghcr.io/n1c0p/battaglia-navale:X.Y.Z`. CI fails if `X.Y.Z` does
+  not match the version in `server/pyproject.toml` and `web/package.json`;
+- pull requests and pushes to `main` run tests and build the image without publishing it.
 
-Per rilasciare: aggiornare la versione nei due manifest, commit, poi
-`git tag v0.2.0 && git push origin v0.2.0` e attendere la CI verde.
+`main` is protected: changes go through a pull request with green CI.
 
-Sulla VPS, in una cartella dedicata (es. `~/apps/battaglia-navale/`), servono solo:
+To release: bump the version in both manifests through a pull request, then
+`git tag v0.2.0 && git push origin v0.2.0` and wait for green CI.
 
-- `docker-compose.yml`: copia di [`deploy/docker-compose.yml`](deploy/docker-compose.yml);
-- `.env` (mai nel repo, modello in [`.env.example`](.env.example)): il compose non contiene
-  valori legati all'ambiente e prende tutto da qui. Obbligatori: `IMAGE` e `TAG` (immagine e
-  versione installata), `HOST_BIND` e `HOST_PORT` (dove il container è raggiungibile sul host,
-  in produzione `127.0.0.1` e una porta libera), `ALLOWED_ORIGINS` (l'origin pubblico del sito,
-  es. `https://tuo-dominio.example`). Se ne manca uno, compose e `deploy.sh` si fermano;
-- `deploy.sh`: copia di [`deploy/deploy.sh`](deploy/deploy.sh); `./deploy.sh 0.2.0` scrive la
-  versione nel `.env`, scarica l'immagine, riavvia e controlla `/healthz`.
+## Deployment (VPS)
 
-Configurazione nginx del host: modello in [`deploy/nginx/battaglia-navale.conf`](deploy/nginx/battaglia-navale.conf),
-da adattare sostituendo il segnaposto `tuo-dominio.example` (redirect HTTP→HTTPS, TLS, HSTS, proxy di `/ws` con upgrade WebSocket e timeout 1 h). Definisce
-la `map $connection_upgrade`: se esiste già altrove, toglierla.
+Architecture: browser → `https://tuo-dominio.example` → nginx on the host →
+`127.0.0.1:8600` → container. The VPS **does not need the repository**: it only pulls the
+released image.
 
-Prerequisiti a carico dell'amministratore: record DNS verso la VPS, porte 80/443 aperte, porta
-8600 libera, nginx ≥ 1.25.1, certificato emesso (es. `certbot certonly --nginx -d
-tuo-dominio.example`) prima di attivare il file nginx, pacchetto GHCR pubblico (oppure
-`docker login ghcr.io` sulla VPS con un token `read:packages`).
+On the VPS, in a dedicated folder (e.g. `~/apps/battaglia-navale/`), you only need:
 
-Il controllo di salute è nell'immagine (`HEALTHCHECK` nel `Dockerfile`), non nel compose.
+- `docker-compose.yml`: a copy of [`deploy/docker-compose.yml`](deploy/docker-compose.yml);
+- `.env` (never in the repository; template: [`.env.example`](.env.example)): the compose file
+  takes everything from here. Required: `IMAGE` and `TAG` (image and installed version),
+  `HOST_BIND` and `HOST_PORT` (where the container is reachable on the host; in production
+  `127.0.0.1` and a free port), `ALLOWED_ORIGINS` (the public origin of the site, e.g.
+  `https://tuo-dominio.example`). If one is missing, compose and `deploy.sh` stop;
+- `deploy.sh`: a copy of [`deploy/deploy.sh`](deploy/deploy.sh); `./deploy.sh 0.2.0` writes the
+  version into `.env`, pulls the image, restarts the container and checks `/healthz`.
 
-Prima installazione:
+nginx configuration on the host: template in
+[`deploy/nginx/battaglia-navale.conf`](deploy/nginx/battaglia-navale.conf); replace the
+`tuo-dominio.example` placeholder (HTTP→HTTPS redirect, TLS, HSTS, `/ws` proxy with WebSocket
+upgrade and a 1 h timeout). It defines the `map $connection_upgrade`: remove it if it already
+exists elsewhere.
+
+Prerequisites for the administrator: DNS record pointing to the VPS, ports 80/443 open, a free
+host port, nginx ≥ 1.25.1, a certificate issued before enabling the nginx file (e.g.
+`certbot certonly --nginx -d tuo-dominio.example`), a public GHCR package (or
+`docker login ghcr.io` on the VPS with a `read:packages` token).
+
+First install:
 
 ```bash
 mkdir -p ~/apps/battaglia-navale && cd ~/apps/battaglia-navale
 curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy/docker-compose.yml
 curl -fsSLO https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/deploy/deploy.sh && chmod +x deploy.sh
 curl -fsSL -o .env https://raw.githubusercontent.com/n1c0p/battaglia-navale/main/.env.example
-nano .env                      # imposta ALLOWED_ORIGINS con il dominio vero
-./deploy.sh 0.1.0
+nano .env                      # set ALLOWED_ORIGINS to the real domain
+./deploy.sh 0.1.1
 ```
 
-Aggiornamento o ritorno a una versione precedente (la versione deve essere già pubblicata):
+Upgrade, or roll back to a previous version (it must already be published):
 
 ```bash
 cd ~/apps/battaglia-navale
-./deploy.sh 0.2.0              # oppure ./deploy.sh 0.1.0 per tornare indietro
-docker image prune             # facoltativo: rimuove le immagini precedenti
+./deploy.sh 0.2.0              # or ./deploy.sh 0.1.1 to roll back
+docker image prune             # optional: removes previous images
 ```
 
-Il riavvio del container azzera le partite in corso: i client tornano alla lobby con un
-messaggio. Verifica finale: `curl -I http://tuo-dominio.example` (301),
-`curl -s https://tuo-dominio.example/healthz` (200) e, nella scheda Rete del browser,
-la connessione `wss://…/ws` in stato 101 che resta aperta durante la partita.
+Restarting the container drops the games in progress: clients go back to the lobby with a
+message. Final check: `curl -I http://tuo-dominio.example` (301),
+`curl -s https://tuo-dominio.example/healthz` (200) and, in the browser's Network tab, the
+`wss://…/ws` connection with status 101 staying open during a game.
 
-## Come si gioca
+## Credits
 
-- **Regola**: in lobby scegli se le navi possono toccarsi (default sì). Vale per la partita
-  che crei, anche online; chi entra con il link vede la regola nel piazzamento e in battaglia.
-- **Come leggere la partita**: il pulsante sotto il turno apre una finestra con la legenda dei
-  segni (acqua, colpita, affondata, ultimo colpo, acqua sicura) e le regole della stanza.
-- **Contro il computer**: scegli il livello (Facile, Medio, Difficile, Esperto) e premi Gioca.
-- **Contro un amico**: "Crea partita online" e manda il link `/r/CODICE` (o il codice).
-- Piazzamento con mouse, tocco o tastiera (frecce + Invio, R per ruotare), oppure "Disponi a caso".
-- A fine partita: Rivincita (in PvP serve il sì di entrambi) o Torna alla lobby.
-- Se la connessione cade, il client si ricollega da solo e riprende la partita; ricaricare la
-  pagina fa lo stesso. L'avversario ha 60 secondi per rientrare, poi la partita è persa a tavolino.
-- Suoni (colpo, affondamento, vittoria) sintetizzati nel browser, disattivati di default.
-- Nel browser si salvano solo nickname e token di sessione: lingua e suoni valgono per la visita.
-
-## Crediti
-
-- Font [Kalam](https://fonts.google.com/specimen/Kalam) (Indian Type Foundry) e
+- Fonts [Kalam](https://fonts.google.com/specimen/Kalam) (Indian Type Foundry) and
   [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) (Braille Institute),
-  entrambi sotto SIL Open Font License 1.1, inclusi tramite i pacchetti `@fontsource` e serviti
-  dal container stesso (nessuna CDN esterna).
-- Grafica (griglia, navi, segni, favicon) disegnata in CSS/SVG e suoni sintetizzati con
-  Web Audio per questo progetto: nessun asset di terze parti.
+  both under the SIL Open Font License 1.1, bundled through the `@fontsource` packages and
+  served by the container itself (no external CDN).
+- Graphics (grid, ships, marks, favicon) drawn in CSS/SVG and sounds synthesized with Web Audio
+  for this project: no third-party assets.
 
-## Licenza
+## License
 
 Copyright (C) 2026 Nicola Palmieri.
 
-Distribuito sotto **GNU General Public License v3.0 o successiva** (`GPL-3.0-or-later`).
-Testo completo in [`LICENSE`](LICENSE).
+Released under the **GNU General Public License v3.0 or later** (`GPL-3.0-or-later`).
+Full text in [`LICENSE`](LICENSE).
