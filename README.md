@@ -21,6 +21,17 @@ uv pip install -e ".[dev]"       # oppure: .venv/bin/pip install -e ".[dev]"
 .venv/bin/ruff check . && .venv/bin/pytest
 ```
 
+### Benchmark IA
+
+```bash
+cd server
+.venv/bin/python scripts/benchmark_ai.py -n 1000
+```
+
+Mosse medie per affondare una flotta casuale (1000 partite, seed 42): livello 1 ≈ 95,
+livello 2 ≈ 59, livello 3 ≈ 52, livello 4 ≈ 44. Negli scontri diretti ogni livello batte
+il precedente (98%, 67%, 70%).
+
 ## Deploy manuale (VPS)
 
 Sulla VPS, nella cartella del repository:
