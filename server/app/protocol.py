@@ -34,6 +34,7 @@ class CreateRoom(_Msg):
     nick: Nick
     mode: Literal["pvp", "ai"]
     level: Annotated[int, Field(ge=1, le=4)] | None = None
+    adjacent: bool | None = None  # navi a contatto ammesse; None = default del server
 
     @model_validator(mode="after")
     def _level_for_ai(self) -> CreateRoom:

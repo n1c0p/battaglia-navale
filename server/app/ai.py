@@ -18,6 +18,10 @@ DIRS = ((0, 1), (1, 0), (0, -1), (-1, 0))
 class AI:
     """Livello 1 (facile): cella casuale non ancora sparata. Base degli altri livelli."""
 
+    # Se le navi non possono toccarsi, le celle attorno a una nave affondata sono acqua
+    # certa: i livelli 2-4 lo sanno e non ci sparano.
+    USES_NO_TOUCH_RULE = False
+
     def __init__(self, rules: Rules | None = None, rng: random.Random | None = None):
         self.rules = rules or Rules()
         self.rng = rng or random.Random()
@@ -44,6 +48,12 @@ class AI:
             cells = set(sunk_cells or [(r, c)])
             self.open_hits -= cells
             self.sunk |= cells
+            if self.USES_NO_TOUCH_RULE and not self.rules.allow_adjacent:
+                halo = {
+                    (r + dr, c + dc) for r, c in cells for dr in (-1, 0, 1) for dc in (-1, 0, 1)
+                } - cells
+                self.misses |= halo & self.unshot
+                self.unshot -= halo
             size = len(cells)
             if self.remaining[size]:
                 self.remaining[size] -= 1
@@ -52,6 +62,8 @@ class AI:
 class HuntTargetAI(AI):
     """Livello 2 (medio): caccia casuale; dopo un colpo spara sulle adiacenti,
     dopo il secondo colpo allineato segue la direzione."""
+
+    USES_NO_TOUCH_RULE = True
 
     def choose(self) -> Cell:
         target = self._target_cells()
@@ -93,6 +105,8 @@ class ParityAI(HuntTargetAI):
 
 class ProbabilityAI(AI):
     """Livello 4 (esperto): mappa di probabilità sui posizionamenti ancora possibili."""
+
+    USES_NO_TOUCH_RULE = True
 
     HIT_WEIGHT = 50
 

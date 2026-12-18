@@ -82,3 +82,27 @@ def test_levels_are_ordered_by_strength():
     for a in (1, 2, 3):
         wins = sum(duel(a, a + 1, rng) for _ in range(n))
         assert wins > 0.55 * n, (a, wins)
+
+
+@pytest.mark.parametrize("level", LEVELS)
+def test_no_touch_rule_full_games(level):
+    """Con navi non a contatto: partite complete legali; i livelli 2-4 evitano l'alone."""
+    from app.game import Rules
+
+    rules = Rules(allow_adjacent=False)
+    rng = random.Random(level)
+    for _ in range(10):
+        board = Board(rules)
+        board.place_random(rng)
+        ai = make_ai(level, rules, rng)
+        while not board.all_sunk:
+            cell = ai.choose()
+            res = board.shoot(*cell)
+            ai.feedback(*cell, res.result, res.ship.cells if res.ship else None)
+            if res.result == "sunk" and level > 1:
+                assert not any(
+                    (r + dr, c + dc) in ai.unshot
+                    for r, c in res.ship.cells
+                    for dr in (-1, 0, 1)
+                    for dc in (-1, 0, 1)
+                )

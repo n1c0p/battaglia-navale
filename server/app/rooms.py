@@ -10,6 +10,7 @@ I task in background (mossa IA, grazia, timeout di turno) prendono il lock da s�
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 import secrets
 import time
@@ -18,7 +19,7 @@ from typing import Any, Literal, Protocol
 
 from app import config
 from app.ai import AI, make_ai
-from app.game import Board, Game, GameError, Ship, ShotResult
+from app.game import Board, Game, GameError, Rules, Ship, ShotResult
 
 log = logging.getLogger("battaglianavale.rooms")
 
@@ -54,8 +55,15 @@ def _sunk(ship: Ship) -> dict:
 
 
 class Room:
-    def __init__(self, code: str, mode: Literal["pvp", "ai"], level: int | None = None):
+    def __init__(
+        self,
+        code: str,
+        mode: Literal["pvp", "ai"],
+        level: int | None = None,
+        rules: Rules | None = None,
+    ):
         self.code = code
+        self.rules = rules or config.RULES  # regole della stanza, scelte da chi la crea
         self.mode = mode
         self.level = level
         self.players: list[Player | None] = [None, None]  # in modalità ai il giocatore 1 è l'IA
@@ -105,14 +113,14 @@ class Room:
             await p.send(msg)
 
     def _new_game(self) -> Game:
-        self.game = Game(config.RULES)
+        self.game = Game(self.rules)
         self.reason = None
         self.moves = 0
         if self.mode == "ai":
-            board = Board(config.RULES)
+            board = Board(self.rules)
             board.place_random()  # l'IA piazza a caso
             self.game.place(1, board.ships)
-            self.ai = make_ai(self.level or 1, config.RULES)
+            self.ai = make_ai(self.level or 1, self.rules)
         return self.game
 
     # --- ingresso e uscita -----------------------------------------------
@@ -126,6 +134,7 @@ class Room:
             "you": "AB"[i],
             "mode": self.mode,
             "level": self.level,
+            "adjacent": self.rules.allow_adjacent,
             "opponent_nick": other.nick if other else None,
         }
 
@@ -288,6 +297,7 @@ class Room:
             "you": "AB"[i],
             "mode": self.mode,
             "level": self.level,
+            "adjacent": self.rules.allow_adjacent,
             "phase": self.phase,
             "nick": self.players[i].nick,
             "opponent_nick": other.nick if other else None,
@@ -310,15 +320,26 @@ class RoomManager:
     def __init__(self) -> None:
         self.rooms: dict[str, Room] = {}
 
-    def create(self, mode: Literal["pvp", "ai"], level: int | None) -> Room:
+    def create(
+        self, mode: Literal["pvp", "ai"], level: int | None, adjacent: bool | None = None
+    ) -> Room:
         if len(self.rooms) >= config.MAX_ROOMS:
             raise GameError("room_full", "troppe stanze attive, riprova più tardi")
         while True:
             code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LEN))
             if code not in self.rooms:
                 break
-        room = self.rooms[code] = Room(code, mode, level if mode == "ai" else None)
-        log.info("room_created room=%s mode=%s level=%s", code, mode, room.level)
+        rules = config.RULES
+        if adjacent is not None:
+            rules = dataclasses.replace(rules, allow_adjacent=adjacent)
+        room = self.rooms[code] = Room(code, mode, level if mode == "ai" else None, rules)
+        log.info(
+            "room_created room=%s mode=%s level=%s adjacent=%s",
+            code,
+            mode,
+            room.level,
+            rules.allow_adjacent,
+        )
         return room
 
     def get(self, code: str) -> Room:

@@ -322,3 +322,27 @@ def test_disconnect_after_game_over_and_back(connect):
     b2.send_json({"t": "rematch"})
     expect(a2, "rematch_start")
     assert expect(b2, "phase")["phase"] == "placement"
+
+
+def test_room_rule_no_touching(connect):
+    a, b = connect(), connect()
+    a.send_json({"t": "create_room", "nick": "Ada", "mode": "pvp", "adjacent": False})
+    ja = expect(a, "room_joined")
+    assert ja["adjacent"] is False
+    b.send_json({"t": "join_room", "code": ja["code"], "nick": "Bob"})
+    assert expect(b, "room_joined")["adjacent"] is False
+    # FLEET ha navi su righe alterne: non si toccano
+    a.send_json({"t": "place", "ships": FLEET})
+    expect(a, "placement_ok")
+    touching = [dict(s) for s in FLEET]
+    touching[1]["r"] = 1  # la corazzata tocca la portaerei
+    b.send_json({"t": "place", "ships": touching})
+    assert expect(b, "error")["code"] == "invalid_placement"
+
+
+def test_room_rule_default_and_ai(connect):
+    ws = connect()
+    assert create(ws, "ai", 2)["adjacent"] is True
+    ws2 = connect()
+    ws2.send_json({"t": "create_room", "nick": "Ada", "mode": "ai", "level": 4, "adjacent": False})
+    assert expect(ws2, "room_joined")["adjacent"] is False

@@ -137,7 +137,7 @@ async def dispatch(conn: Connection, msg, manager: RoomManager) -> None:
 
         case CreateRoom():
             await _leave(conn, manager)
-            room = manager.create(msg.mode, msg.level)
+            room = manager.create(msg.mode, msg.level, msg.adjacent)
             async with room.lock:
                 p = room.players[0] = Player(msg.nick)
                 p.conn = conn
