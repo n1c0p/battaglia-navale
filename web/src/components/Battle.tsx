@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Nicola Palmieri
+import { shipName, useI18n, type Key } from '../i18n'
+import { FLEET, hulls, key, label, sunkFlags } from '../state/fleet'
+import type { GameState } from '../state/reducer'
+import type { ShipPos, ShotOutcome, SunkShip } from '../state/types'
+import { Board } from './Board'
+
+function toShip(s: SunkShip): ShipPos {
+  const rs = s.cells.map(([r]) => r)
+  const cs = s.cells.map(([, c]) => c)
+  return { size: s.size, r: Math.min(...rs), c: Math.min(...cs), horizontal: new Set(rs).size === 1 }
+}
+
+const CELL_ARIA: Record<ShotOutcome, Key> = { miss: 'cellMiss', hit: 'cellHit', sunk: 'cellSunk' }
+const REASON = { all_sunk: 'reasonAllSunk', resign: 'reasonResign', timeout: 'reasonTimeout' }
+
+interface Props {
+  state: GameState
+  opponent: string
+  onShoot: (r: number, c: number) => void
+  onLeave: () => void
+  onNewGame: () => void
+}
+
+export function Battle({ state, opponent, onShoot, onLeave, onNewGame }: Props) {
+  const { t } = useI18n()
+  const { gameOver, turn, fired, received, lastShot } = state
+
+  const mine = hulls(state.myShips)
+  const sunkHulls = hulls(state.oppSunk.map(toShip), 'sunk')
+  const ghosts = gameOver ? hulls(gameOver.opponent_ships, 'ghost') : {}
+  const flags = sunkFlags(state.oppSunk)
+
+  const announce =
+    lastShot &&
+    t(lastShot.by === 'you' ? 'shotYou' : 'shotOpp', {
+      nick: opponent,
+      cell: label(lastShot.r, lastShot.c),
+      result: t(lastShot.result),
+    })
+
+  return (
+    <section className="battle">
+      <div className="status">
+        {gameOver ? (
+          <div className={`result ${gameOver.winner === 'you' ? 'won' : 'lost'}`}>
+            <h2 className="turn-flag">{t(gameOver.winner === 'you' ? 'won' : 'lost')}</h2>
+            <p>
+              {t(
+                `${REASON[gameOver.reason]}${gameOver.winner === 'you' ? 'Won' : 'Lost'}` as Key,
+                { nick: opponent },
+              )}
+            </p>
+            {Object.keys(ghosts).length > 0 && <p className="hint">{t('revealHint', { nick: opponent })}</p>}
+            <button className="primary" onClick={onNewGame}>
+              {t('newGame')}
+            </button>
+          </div>
+        ) : (
+          <div className={`turn ${turn === 'you' ? 'mine' : 'theirs'}`} aria-live="polite">
+            <h2 className="turn-flag" key={turn ?? 'none'}>
+              {turn === 'you' ? t('yourTurn') : t('theirTurn', { nick: opponent })}
+            </h2>
+            <p>{turn === 'you' ? t('yourTurnHint', { nick: opponent }) : t('theirTurnHint')}</p>
+          </div>
+        )}
+        {!gameOver && (
+          <p className="last-shot" role="status">
+            {announce}
+          </p>
+        )}
+      </div>
+
+      <div className="boards">
+        <div className="board-wrap enemy">
+          <h3>{t('theirFleet', { nick: opponent })}</h3>
+          <Board
+            title={t('theirFleet', { nick: opponent })}
+            className={turn === 'you' ? 'armed' : ''}
+            onCell={onShoot}
+            canClick={(r, c) => turn === 'you' && !gameOver && !fired[key(r, c)]}
+            view={(r, c) => {
+              const k = key(r, c)
+              const mark = fired[k]
+              return {
+                hull: sunkHulls[k] ?? ghosts[k],
+                mark,
+                aria: mark ? t(CELL_ARIA[mark]) : ghosts[k] ? t('cellRevealed') : t('cellWater'),
+              }
+            }}
+          />
+          <ul className="enemy-fleet">
+            {FLEET.map((size, i) => (
+              <li key={i} className={flags[i] ? 'sunk' : ''}>
+                <span className="ship-name">{shipName(t, i)}</span>
+                <span className="pips" aria-hidden="true">
+                  {'■'.repeat(size)}
+                </span>
+                {flags[i] && <span className="sr-only">: {t('sunk')}</span>}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="board-wrap own">
+          <h3>{t('yourFleet')}</h3>
+          <Board
+            title={t('yourFleet')}
+            view={(r, c) => {
+              const k = key(r, c)
+              const mark = received[k]
+              return {
+                hull: mine[k],
+                mark,
+                aria: mark ? t(CELL_ARIA[mark]) : mine[k] ? t('cellShip') : t('cellWater'),
+              }
+            }}
+          />
+        </div>
+      </div>
+
+      {!gameOver && (
+        <button className="leave" onClick={() => window.confirm(t('leaveConfirm')) && onLeave()}>
+          {t('leave')}
+        </button>
+      )}
+    </section>
+  )
+}
