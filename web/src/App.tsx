@@ -127,8 +127,10 @@ export default function App() {
         setNick={setNick}
         invite={invite}
         disabled={!online || state.resuming}
-        onAi={(level) => send({ t: 'create_room', nick: saveNick(), mode: 'ai', level })}
-        onCreate={() => send({ t: 'create_room', nick: saveNick(), mode: 'pvp' })}
+        onAi={(level, adjacent) =>
+          send({ t: 'create_room', nick: saveNick(), mode: 'ai', level, adjacent })
+        }
+        onCreate={(adjacent) => send({ t: 'create_room', nick: saveNick(), mode: 'pvp', adjacent })}
         onJoin={(code) => send({ t: 'join_room', code, nick: saveNick() })}
       />
     )
@@ -142,6 +144,7 @@ export default function App() {
         placed={state.placed}
         myShips={state.myShips}
         waitingFor={state.mode === 'pvp' ? opponent : null}
+        adjacent={state.adjacent}
         onReady={(ships: ShipPos[]) => {
           dispatch({ type: 'placeSent', ships })
           send({ t: 'place', ships })

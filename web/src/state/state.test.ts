@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { detectLang, dictionaries, translator } from '../i18n'
 import { backoffMs, wsUrl } from '../net/socket'
-import { canPlace, FLEET, key, label, randomFleet, shipCells, sunkFlags } from './fleet'
+import { canPlace, FLEET, halo, key, label, randomFleet, shipCells, sunkFlags } from './fleet'
 import { initialState, reducer, type GameState } from './reducer'
 import type { ServerMsg } from './types'
 
@@ -17,6 +17,7 @@ const joined: ServerMsg = {
   you: 'A',
   mode: 'pvp',
   level: null,
+  adjacent: false,
   opponent_nick: null,
 }
 
@@ -38,12 +39,22 @@ describe('fleet', () => {
     expect(canPlace({ size: 2, r: 1, c: 0, horizontal: true }, [other])).toBe(true) // adiacenti ok
   })
 
-  it('disponi a caso produce flotte legali', () => {
-    for (let i = 0; i < 200; i++) {
-      const ships = randomFleet()
-      expect(ships.map((s) => s.size)).toEqual([...FLEET])
-      ships.forEach((s, j) => expect(canPlace(s, ships.slice(0, j))).toBe(true))
+  it('disponi a caso produce flotte legali, con e senza navi a contatto', () => {
+    for (const adjacent of [true, false]) {
+      for (let i = 0; i < 200; i++) {
+        const ships = randomFleet(adjacent)
+        expect(ships.map((s) => s.size)).toEqual([...FLEET])
+        ships.forEach((s, j) => expect(canPlace(s, ships.slice(0, j), adjacent)).toBe(true))
+      }
     }
+  })
+
+  it('navi a contatto vietate: anche in diagonale', () => {
+    const other = { size: 2, r: 0, c: 0, horizontal: true }
+    expect(canPlace({ size: 2, r: 1, c: 0, horizontal: true }, [other], false)).toBe(false)
+    expect(canPlace({ size: 2, r: 1, c: 2, horizontal: true }, [other], false)).toBe(false)
+    expect(canPlace({ size: 2, r: 2, c: 0, horizontal: true }, [other], false)).toBe(true)
+    expect(halo([[0, 0]])).toHaveLength(8)
   })
 
   it('segna affondate le due navi da 3 separatamente', () => {
@@ -62,6 +73,7 @@ describe('reducer', () => {
   it('ciclo PvP: attesa, piazzamento, battaglia, fine', () => {
     let s = run([joined])
     expect(s.phase).toBe('waiting')
+    expect(s.adjacent).toBe(false)
     expect(s.session).toEqual({ code: 'ABCDE', token: 'tok' })
     s = run(
       [
@@ -119,6 +131,7 @@ describe('reducer', () => {
         you: 'B',
         mode: 'pvp',
         level: null,
+        adjacent: true,
         phase: 'battle',
         nick: 'Bob',
         opponent_nick: 'Ada',

@@ -10,11 +10,19 @@ interface Props {
   placed: boolean
   myShips: ShipPos[]
   waitingFor: string | null // nick dell'avversario se si attende la sua disposizione
+  adjacent: boolean // regola della stanza
   onReady: (ships: ShipPos[]) => void
   onLeave: () => void
 }
 
-export function Placement({ placed, myShips, waitingFor, onReady, onLeave }: Props) {
+export function Placement({
+  placed,
+  myShips,
+  waitingFor,
+  adjacent,
+  onReady,
+  onLeave,
+}: Props) {
   const { t } = useI18n()
   const [ships, setShips] = useState<(ShipPos | null)[]>(() => FLEET.map(() => null))
   const [sel, setSel] = useState(0)
@@ -62,7 +70,7 @@ export function Placement({ placed, myShips, waitingFor, onReady, onLeave }: Pro
   const current = ships[sel] === null ? sel : -1
   const preview: ShipPos | null =
     hover && current >= 0 ? { size: FLEET[current], r: hover[0], c: hover[1], horizontal } : null
-  const previewOk = preview ? canPlace(preview, others(current)) : false
+  const previewOk = preview ? canPlace(preview, others(current), adjacent) : false
   const previewCells = new Set(preview ? shipCells(preview).map(([r, c]) => key(r, c)) : [])
   const map = hulls(ships.filter((s): s is ShipPos => !!s))
   const owner = (r: number, c: number) =>
@@ -79,7 +87,7 @@ export function Placement({ placed, myShips, waitingFor, onReady, onLeave }: Pro
   function onCell(r: number, c: number) {
     // calcolata dal click e non dall'hover: su touch l'hover non esiste
     const candidate = current >= 0 ? { size: FLEET[current], r, c, horizontal } : null
-    const ok = candidate !== null && canPlace(candidate, others(current))
+    const ok = candidate !== null && canPlace(candidate, others(current), adjacent)
     const i = owner(r, c)
     if (i >= 0 && !ok) {
       // riprendi in mano la nave già posata
@@ -102,6 +110,7 @@ export function Placement({ placed, myShips, waitingFor, onReady, onLeave }: Pro
     <section className="placement">
       <h2>{t('placeTitle')}</h2>
       <p className="hint">{t('placeHint')}</p>
+      <p className="rule-line">{t(adjacent ? 'ruleTouchYesHint' : 'ruleTouchNoHint')}</p>
       <div className="placement-layout">
         <Board
           title={t('yourFleet')}
@@ -148,7 +157,7 @@ export function Placement({ placed, myShips, waitingFor, onReady, onLeave }: Pro
             <button onClick={() => setHorizontal((h) => !h)}>{t('rotate')}</button>
             <button
               onClick={() => {
-                setShips(randomFleet())
+                setShips(randomFleet(adjacent))
                 setSel(0)
               }}
             >

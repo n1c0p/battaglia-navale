@@ -19,6 +19,7 @@ export interface GameState {
   you: 'A' | 'B' | null
   mode: Mode | null
   level: number | null
+  adjacent: boolean // regola della stanza: navi a contatto ammesse
   phase: Phase | null // null = lobby
   opponentNick: string | null
   opponentAway: number | null // secondi di grazia, se l'avversario è disconnesso
@@ -67,6 +68,7 @@ export const initialState: GameState = {
   you: null,
   mode: null,
   level: null,
+  adjacent: true,
   phase: null,
   opponentNick: null,
   opponentAway: null,
@@ -106,6 +108,7 @@ function onServer(s: GameState, msg: ServerMsg): GameState {
         you: msg.you,
         mode: msg.mode,
         level: msg.level,
+        adjacent: msg.adjacent,
         opponentNick: msg.opponent_nick,
         opponentAway: null,
         phase: msg.mode === 'pvp' && msg.you === 'A' ? 'waiting' : 'placement',
@@ -151,6 +154,7 @@ function onServer(s: GameState, msg: ServerMsg): GameState {
         you: msg.you,
         mode: msg.mode,
         level: msg.level,
+        adjacent: msg.adjacent,
         phase: msg.phase,
         opponentNick: msg.opponent_nick,
         opponentAway: msg.opponent_connected || msg.phase === 'finished' ? null : -1,

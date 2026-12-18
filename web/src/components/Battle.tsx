@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Nicola Palmieri
 import { shipName, useI18n, type Key } from '../i18n'
-import { FLEET, hulls, key, label, sunkFlags } from '../state/fleet'
+import { FLEET, halo, hulls, key, label, sunkFlags } from '../state/fleet'
 import type { GameState } from '../state/reducer'
 import type { ShipPos, ShotOutcome, SunkShip } from '../state/types'
 import { Board } from './Board'
+import { Legend } from './Legend'
 
 function toShip(s: SunkShip): ShipPos {
   const rs = s.cells.map(([r]) => r)
@@ -32,6 +33,12 @@ export function Battle({ state, opponent, onShoot, onRematch, onLeave, onNewGame
   const sunkHulls = hulls(state.oppSunk.map(toShip), 'sunk')
   const ghosts = gameOver ? hulls(gameOver.opponent_ships, 'ghost') : {}
   const flags = sunkFlags(state.oppSunk)
+  // navi non a contatto: attorno a una nave affondata c'è solo acqua
+  const knownWater = new Set(
+    state.adjacent ? [] : halo(state.oppSunk.flatMap((s) => s.cells)).map(([r, c]) => key(r, c)),
+  )
+  const isLast = (by: 'you' | 'opp', r: number, c: number) =>
+    lastShot?.by === by && lastShot.r === r && lastShot.c === c
 
   const announce =
     lastShot &&
@@ -80,11 +87,11 @@ export function Battle({ state, opponent, onShoot, onRematch, onLeave, onNewGame
             <p>{turn === 'you' ? t('yourTurnHint', { nick: opponent }) : t('theirTurnHint')}</p>
           </div>
         )}
-        {!gameOver && (
-          <p className="last-shot">
-            {announce}
-          </p>
-        )}
+        {!gameOver && <p className="last-shot">{announce}</p>}
+        <p className="rule-line">
+          {t(state.adjacent ? 'ruleTouchYesHint' : 'ruleTouchNoHint')}{' '}
+          <Legend adjacent={state.adjacent} />
+        </p>
       </div>
 
       <div className="boards">
@@ -100,8 +107,15 @@ export function Battle({ state, opponent, onShoot, onRematch, onLeave, onNewGame
               const mark = fired[k]
               return {
                 hull: sunkHulls[k] ?? ghosts[k],
-                mark,
-                aria: mark ? t(CELL_ARIA[mark]) : ghosts[k] ? t('cellRevealed') : t('cellWater'),
+                mark: mark ?? (knownWater.has(k) ? 'known' : undefined),
+                last: isLast('you', r, c),
+                aria: mark
+                  ? t(CELL_ARIA[mark])
+                  : ghosts[k]
+                    ? t('cellRevealed')
+                    : knownWater.has(k)
+                      ? t('cellKnownWater')
+                      : t('cellWater'),
               }
             }}
           />
@@ -126,8 +140,9 @@ export function Battle({ state, opponent, onShoot, onRematch, onLeave, onNewGame
               const k = key(r, c)
               const mark = received[k]
               return {
-                hull: mine[k],
+                hull: mine[k] && (mark === 'sunk' ? `${mine[k]} sunk` : mine[k]),
                 mark,
+                last: isLast('opp', r, c),
                 aria: mark ? t(CELL_ARIA[mark]) : mine[k] ? t('cellShip') : t('cellWater'),
               }
             }}

@@ -6,7 +6,8 @@ import type { ShotOutcome } from '../state/types'
 
 export interface CellView {
   hull?: string // classi dello scafo: "hull h start" ecc.
-  mark?: ShotOutcome
+  mark?: ShotOutcome | 'known' // known = acqua certa (attorno a nave affondata, navi non a contatto)
+  last?: boolean // ultimo colpo su questa griglia
   preview?: 'ok' | 'bad'
   aria: string
 }
@@ -64,7 +65,9 @@ export function Board({ title, view, onCell, onHover, canClick, className = '' }
           </div>
           {Array.from({ length: SIZE }, (_, c) => {
             const v = view(r, c)
-            const cls = ['cell', v.preview && `preview-${v.preview}`].filter(Boolean).join(' ')
+            const cls = ['cell', v.preview && `preview-${v.preview}`, v.last && 'last']
+              .filter(Boolean)
+              .join(' ')
             const content = (
               <>
                 {v.hull && <span className={v.hull} />}

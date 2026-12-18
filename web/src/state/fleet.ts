@@ -18,15 +18,31 @@ export function shipCells(s: ShipPos): Cell[] {
   )
 }
 
-/** La nave sta nella griglia e non si sovrappone alle altre (le navi possono toccarsi). */
-export function canPlace(ship: ShipPos, others: ShipPos[]): boolean {
-  const taken = new Set(others.flatMap(shipCells).map(([r, c]) => key(r, c)))
+/** Celle attorno (anche in diagonale) alle celle date, escluse quelle stesse. */
+export function halo(cells: Cell[]): Cell[] {
+  const own = new Set(cells.map(([r, c]) => key(r, c)))
+  const out = new Map<string, Cell>()
+  for (const [r, c] of cells)
+    for (let dr = -1; dr <= 1; dr++)
+      for (let dc = -1; dc <= 1; dc++) {
+        const k = key(r + dr, c + dc)
+        if (!own.has(k)) out.set(k, [r + dr, c + dc])
+      }
+  return [...out.values()]
+}
+
+/** La nave sta nella griglia e non si sovrappone alle altre; se `adjacent` è falso
+ * non può nemmeno toccarle (neanche in diagonale). */
+export function canPlace(ship: ShipPos, others: ShipPos[], adjacent = true): boolean {
+  const occupied = others.flatMap(shipCells)
+  const blocked = adjacent ? occupied : [...occupied, ...halo(occupied)]
+  const taken = new Set(blocked.map(([r, c]) => key(r, c)))
   return shipCells(ship).every(
     ([r, c]) => r >= 0 && c >= 0 && r < SIZE && c < SIZE && !taken.has(key(r, c)),
   )
 }
 
-export function randomFleet(rand: () => number = Math.random): ShipPos[] {
+export function randomFleet(adjacent = true, rand: () => number = Math.random): ShipPos[] {
   for (;;) {
     const ships: ShipPos[] = []
     for (const size of FLEET) {
@@ -38,7 +54,7 @@ export function randomFleet(rand: () => number = Math.random): ShipPos[] {
           r: Math.floor(rand() * (horizontal ? SIZE : SIZE - size + 1)),
           c: Math.floor(rand() * (horizontal ? SIZE - size + 1 : SIZE)),
         }
-        if (canPlace(ship, ships)) {
+        if (canPlace(ship, ships, adjacent)) {
           ships.push(ship)
           break
         }

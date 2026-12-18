@@ -8,8 +8,8 @@ interface Props {
   setNick: (n: string) => void
   invite: string | null
   disabled: boolean
-  onAi: (level: number) => void
-  onCreate: () => void
+  onAi: (level: number, adjacent: boolean) => void
+  onCreate: (adjacent: boolean) => void
   onJoin: (code: string) => void
 }
 
@@ -18,6 +18,7 @@ const LEVELS = [1, 2, 3, 4] as const
 export function Lobby({ nick, setNick, invite, disabled, onAi, onCreate, onJoin }: Props) {
   const { t } = useI18n()
   const [level, setLevel] = useState(2)
+  const [adjacent, setAdjacent] = useState(true)
   const [code, setCode] = useState(invite ?? '')
   const [missingNick, setMissingNick] = useState(false)
 
@@ -74,9 +75,25 @@ export function Lobby({ nick, setNick, invite, disabled, onAi, onCreate, onJoin 
       <p className="lede">{t('tagline')}</p>
       {nickField}
 
-      <form className="block" onSubmit={withNick(() => onAi(level))}>
+      <fieldset className="choices rule-choice">
+        <legend>{t('ruleQuestion')}</legend>
+        {[true, false].map((v) => (
+          <label key={String(v)} className={adjacent === v ? 'chosen' : ''}>
+            <input
+              type="radio"
+              name="adjacent"
+              checked={adjacent === v}
+              onChange={() => setAdjacent(v)}
+            />
+            {t(v ? 'ruleTouchYes' : 'ruleTouchNo')}
+          </label>
+        ))}
+      </fieldset>
+      <p className="hint rule-hint">{t(adjacent ? 'ruleTouchYesHint' : 'ruleTouchNoHint')}</p>
+
+      <form className="block" onSubmit={withNick(() => onAi(level, adjacent))}>
         <h2>{t('vsAi')}</h2>
-        <fieldset className="levels">
+        <fieldset className="choices levels">
           <legend className="sr-only">{t('vsAi')}</legend>
           {LEVELS.map((lv) => (
             <label key={lv} className={level === lv ? 'chosen' : ''}>
@@ -98,7 +115,7 @@ export function Lobby({ nick, setNick, invite, disabled, onAi, onCreate, onJoin 
 
       <div className="block">
         <h2>{t('vsFriend')}</h2>
-        <button className="primary" disabled={disabled} onClick={withNick(onCreate)}>
+        <button className="primary" disabled={disabled} onClick={withNick(() => onCreate(adjacent))}>
           {t('createOnline')}
         </button>
         <form className="join" onSubmit={withNick(() => onJoin(code))}>

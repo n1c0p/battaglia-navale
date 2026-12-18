@@ -41,6 +41,7 @@ export type ServerMsg =
       you: 'A' | 'B'
       mode: Mode
       level: number | null
+      adjacent: boolean
       opponent_nick: string | null
     }
   | { t: 'opponent_joined'; nick: string }
@@ -59,6 +60,7 @@ export type ServerMsg =
       you: 'A' | 'B'
       mode: Mode
       level: number | null
+      adjacent: boolean
       phase: Phase
       nick: string
       opponent_nick: string | null
@@ -79,7 +81,7 @@ export type ServerMsg =
   | { t: 'pong' }
 
 export type ClientMsg =
-  | { t: 'create_room'; nick: string; mode: Mode; level?: number }
+  | { t: 'create_room'; nick: string; mode: Mode; level?: number; adjacent?: boolean }
   | { t: 'join_room'; code: string; nick: string }
   | { t: 'resume'; code: string; token: string }
   | { t: 'place'; ships: ShipPos[] }
