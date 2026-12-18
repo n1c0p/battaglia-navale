@@ -7,13 +7,14 @@ import { Placement } from './components/Placement'
 import { Waiting } from './components/Waiting'
 import { detectLang, I18n, LANGS, translator, type Key, type Lang } from './i18n'
 import { GameSocket, wsUrl } from './net/socket'
+import { playSound } from './sound'
 import { initialState, reducer, type Session } from './state/reducer'
 import type { ClientMsg, ShipPos } from './state/types'
 
-// Nel browser si salvano solo nick, token di sessione e lingua.
+// Nel browser si salvano solo nick e token di sessione (SPEC §9): lingua e suoni
+// valgono per la visita corrente.
 const NICK_KEY = 'bn.nick'
 const SESSION_KEY = 'bn.session'
-const LANG_KEY = 'bn.lang'
 const SOURCE_URL = 'https://github.com/n1c0p/battaglia-navale'
 
 function loadSession(): Session | null {
@@ -35,21 +36,14 @@ export default function App() {
     ...s,
     session: loadSession(),
   }))
-  const [lang, setLangState] = useState<Lang>(() =>
-    detectLang(localStorage.getItem(LANG_KEY), navigator.languages),
-  )
+  const [lang, setLang] = useState<Lang>(() => detectLang(null, navigator.languages))
+  const [sound, setSound] = useState(false)
   const [nick, setNick] = useState(() => localStorage.getItem(NICK_KEY) ?? '')
   const [invite, setInvite] = useState(inviteFromPath)
   const [replaced, setReplaced] = useState(false)
   const socket = useRef<GameSocket | null>(null)
 
-  const i18n = useMemo(() => {
-    const setLang = (l: Lang) => {
-      localStorage.setItem(LANG_KEY, l)
-      setLangState(l)
-    }
-    return { t: translator(lang), lang, setLang }
-  }, [lang])
+  const i18n = useMemo(() => ({ t: translator(lang), lang, setLang }), [lang])
   const { t } = i18n
 
   useEffect(() => {
@@ -92,6 +86,15 @@ export default function App() {
     socket.current = s
     return () => s.close()
   }, [onOpen])
+
+  // Suoni (se attivi): colpo, affondamento, vittoria
+  const { lastShot, gameOver } = state
+  useEffect(() => {
+    if (sound && lastShot && lastShot.result !== 'miss') playSound(lastShot.result)
+  }, [sound, lastShot])
+  useEffect(() => {
+    if (sound && gameOver?.winner === 'you') playSound('win')
+  }, [sound, gameOver])
 
   // Messaggi d'errore: spariscono da soli
   useEffect(() => {
@@ -143,6 +146,7 @@ export default function App() {
           dispatch({ type: 'placeSent', ships })
           send({ t: 'place', ships })
         }}
+        onLeave={backToLobby}
       />
     )
   } else {
@@ -151,6 +155,9 @@ export default function App() {
         state={state}
         opponent={opponent}
         onShoot={(r, c) => send({ t: 'shoot', r, c })}
+        onRematch={() => {
+          if (send({ t: 'rematch' })) dispatch({ type: 'rematchSent' })
+        }}
         onLeave={backToLobby}
         onNewGame={backToLobby}
       />
@@ -166,16 +173,27 @@ export default function App() {
               {t('title')}
             </a>
           </h1>
-          <label className="lang">
-            <span className="sr-only">{t('language')}</span>
-            <select value={lang} onChange={(e) => i18n.setLang(e.target.value as Lang)}>
-              {LANGS.map((l) => (
-                <option key={l} value={l}>
-                  {l === 'it' ? 'Italiano' : 'English'}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="tools">
+            <button
+              type="button"
+              className="sound-toggle"
+              aria-pressed={sound}
+              onClick={() => setSound((v) => !v)}
+            >
+              <span aria-hidden="true">{sound ? '♪ ' : '× '}</span>
+              {t('sound')}
+            </button>
+            <label className="lang">
+              <span className="sr-only">{t('language')}</span>
+              <select value={lang} onChange={(e) => i18n.setLang(e.target.value as Lang)}>
+                {LANGS.map((l) => (
+                  <option key={l} value={l}>
+                    {l === 'it' ? 'Italiano' : 'English'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
         </header>
 
         <div className="banners" aria-live="polite">
@@ -202,7 +220,7 @@ export default function App() {
         {replaced && (
           <div className="overlay" role="alertdialog" aria-labelledby="replaced-msg">
             <p id="replaced-msg">{t('replaced')}</p>
-            <button className="primary" onClick={() => location.reload()}>
+            <button className="primary" autoFocus onClick={() => location.reload()}>
               {t('useThisTab')}
             </button>
           </div>

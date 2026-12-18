@@ -22,6 +22,7 @@ export interface GameState {
   phase: Phase | null // null = lobby
   opponentNick: string | null
   opponentAway: number | null // secondi di grazia, se l'avversario è disconnesso
+  opponentGone: boolean // ha lasciato la partita finita
   placed: boolean
   myShips: ShipPos[]
   received: Record<string, ShotOutcome> // colpi subiti
@@ -31,6 +32,7 @@ export interface GameState {
   lastShot: { by: Who; r: number; c: number; result: ShotOutcome } | null
   gameOver: GameOver | null
   rematchOffered: boolean
+  rematchSent: boolean
   error: string | null // codice d'errore da mostrare
 }
 
@@ -39,6 +41,7 @@ export type Action =
   | { type: 'conn'; status: ConnStatus }
   | { type: 'resuming' }
   | { type: 'placeSent'; ships: ShipPos[] }
+  | { type: 'rematchSent' }
   | { type: 'left' }
   | { type: 'error'; code: string }
   | { type: 'dismissError' }
@@ -53,6 +56,8 @@ const freshGame = {
   lastShot: null,
   gameOver: null,
   rematchOffered: false,
+  rematchSent: false,
+  opponentGone: false,
 } satisfies Partial<GameState>
 
 export const initialState: GameState = {
@@ -130,7 +135,9 @@ function onServer(s: GameState, msg: ServerMsg): GameState {
     case 'opponent_disconnected':
       return { ...s, opponentAway: msg.grace_s }
     case 'opponent_reconnected':
-      return { ...s, opponentAway: null }
+      return { ...s, opponentAway: null, opponentGone: false }
+    case 'opponent_left':
+      return { ...s, opponentGone: true, rematchOffered: false, rematchSent: false }
     case 'rematch_offered':
       return { ...s, rematchOffered: true }
     case 'rematch_start':
@@ -146,7 +153,7 @@ function onServer(s: GameState, msg: ServerMsg): GameState {
         level: msg.level,
         phase: msg.phase,
         opponentNick: msg.opponent_nick,
-        opponentAway: msg.opponent_connected ? null : -1,
+        opponentAway: msg.opponent_connected || msg.phase === 'finished' ? null : -1,
         placed: msg.placed,
         myShips: msg.my_ships,
         received: toBoard(msg.shots_received),
@@ -156,6 +163,8 @@ function onServer(s: GameState, msg: ServerMsg): GameState {
         lastShot: null,
         gameOver: msg.game_over ?? null,
         rematchOffered: msg.rematch_offered,
+        rematchSent: msg.rematch_sent,
+        opponentGone: msg.phase === 'finished' && msg.mode === 'pvp' && !msg.opponent_connected,
       }
     }
     case 'error':
@@ -180,6 +189,8 @@ export function reducer(s: GameState, a: Action): GameState {
       return { ...s, resuming: true }
     case 'placeSent':
       return { ...s, myShips: a.ships }
+    case 'rematchSent':
+      return { ...s, rematchSent: true }
     case 'left':
       return { ...initialState, conn: s.conn }
     case 'error':

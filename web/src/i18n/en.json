@@ -64,7 +64,7 @@
   "reasonTimeoutWon": "{nick} lost connection and the time to come back ran out.",
   "reasonTimeoutLost": "The time to get back into the game ran out.",
   "revealHint": "{nick}'s ships still afloat are dashed.",
-  "newGame": "New game",
+  "newGame": "Back to lobby",
   "leave": "Leave",
   "leaveConfirm": "Leave the game? It counts as a loss.",
   "connecting": "Connecting to the server…",
@@ -85,5 +85,11 @@
   "err_wrong_phase": "This action isn't available right now.",
   "err_rate_limited": "Too many actions too quickly: slow down.",
   "err_bad_message": "Invalid request.",
-  "err_unknown": "Something went wrong. Try again."
+  "err_unknown": "Something went wrong. Try again.",
+  "rematch": "Rematch",
+  "acceptRematch": "Accept rematch",
+  "rematchOffered": "{nick} wants a rematch.",
+  "rematchWaiting": "Rematch requested: waiting for {nick} to answer.",
+  "opponentLeft": "{nick} left the game.",
+  "sound": "Sounds"
 }

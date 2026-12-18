@@ -52,6 +52,7 @@ export type ServerMsg =
   | GameOver
   | { t: 'opponent_disconnected'; grace_s: number }
   | { t: 'opponent_reconnected' }
+  | { t: 'opponent_left' } // a partita finita: rivincita non più possibile
   | {
       t: 'state'
       code: string
@@ -69,6 +70,7 @@ export type ServerMsg =
       opponent_sunk: SunkShip[]
       turn: Who | null
       rematch_offered: boolean
+      rematch_sent: boolean
       game_over?: GameOver
     }
   | { t: 'rematch_offered' }

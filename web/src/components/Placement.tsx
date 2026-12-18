@@ -11,9 +11,10 @@ interface Props {
   myShips: ShipPos[]
   waitingFor: string | null // nick dell'avversario se si attende la sua disposizione
   onReady: (ships: ShipPos[]) => void
+  onLeave: () => void
 }
 
-export function Placement({ placed, myShips, waitingFor, onReady }: Props) {
+export function Placement({ placed, myShips, waitingFor, onReady, onLeave }: Props) {
   const { t } = useI18n()
   const [ships, setShips] = useState<(ShipPos | null)[]>(() => FLEET.map(() => null))
   const [sel, setSel] = useState(0)
@@ -22,6 +23,12 @@ export function Placement({ placed, myShips, waitingFor, onReady }: Props) {
 
   const others = (except: number) => ships.filter((s, i): s is ShipPos => !!s && i !== except)
   const complete = ships.every(Boolean)
+
+  const leave = (
+    <button className="leave" onClick={() => window.confirm(t('leaveConfirm')) && onLeave()}>
+      {t('leave')}
+    </button>
+  )
 
   useEffect(() => {
     if (placed) return
@@ -47,6 +54,7 @@ export function Placement({ placed, myShips, waitingFor, onReady }: Props) {
             aria: map[key(r, c)] ? t('cellShip') : t('cellWater'),
           })}
         />
+        {leave}
       </section>
     )
   }
@@ -164,6 +172,7 @@ export function Placement({ placed, myShips, waitingFor, onReady }: Props) {
           </div>
         </div>
       </div>
+      {leave}
     </section>
   )
 }

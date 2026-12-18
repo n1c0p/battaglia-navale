@@ -141,6 +141,7 @@ describe('reducer', () => {
         ],
         turn: 'you',
         rematch_offered: false,
+        rematch_sent: false,
       },
     ])
     expect(s.phase).toBe('battle')
@@ -175,6 +176,17 @@ describe('reducer', () => {
     )
     expect(s.phase).toBeNull()
     expect(s.gameOver).toBeNull()
+  })
+
+  it('rivincita e avversario uscito', () => {
+    let s = run([joined, { t: 'game_over', winner: 'you', reason: 'all_sunk', opponent_ships: [] }])
+    s = reducer(s, { type: 'rematchSent' })
+    expect(s.rematchSent).toBe(true)
+    s = run([{ t: 'opponent_left' }], s)
+    expect(s.opponentGone).toBe(true)
+    expect(s.rematchSent).toBe(false)
+    s = run([{ t: 'opponent_reconnected' }, { t: 'rematch_offered' }, { t: 'rematch_start' }], s)
+    expect(s.opponentGone || s.rematchOffered || s.rematchSent || s.gameOver !== null).toBe(false)
   })
 
   it('piazzamento rifiutato', () => {

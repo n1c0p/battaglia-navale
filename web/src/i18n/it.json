@@ -64,7 +64,7 @@
   "reasonTimeoutWon": "{nick} ha perso la connessione e il tempo per rientrare è scaduto.",
   "reasonTimeoutLost": "Il tempo per rientrare in partita è scaduto.",
   "revealHint": "Le navi di {nick} rimaste a galla sono tratteggiate.",
-  "newGame": "Nuova partita",
+  "newGame": "Torna alla lobby",
   "leave": "Abbandona",
   "leaveConfirm": "Abbandonare la partita? Conta come sconfitta.",
   "connecting": "Connessione al server…",
@@ -85,5 +85,11 @@
   "err_wrong_phase": "Questa azione non è disponibile adesso.",
   "err_rate_limited": "Troppe azioni in poco tempo: rallenta.",
   "err_bad_message": "Richiesta non valida.",
-  "err_unknown": "Qualcosa è andato storto. Riprova."
+  "err_unknown": "Qualcosa è andato storto. Riprova.",
+  "rematch": "Rivincita",
+  "acceptRematch": "Accetta la rivincita",
+  "rematchOffered": "{nick} vuole la rivincita.",
+  "rematchWaiting": "Rivincita chiesta: aspetta la risposta di {nick}.",
+  "opponentLeft": "{nick} ha lasciato la partita.",
+  "sound": "Suoni"
 }

@@ -19,11 +19,12 @@ interface Props {
   state: GameState
   opponent: string
   onShoot: (r: number, c: number) => void
+  onRematch: () => void
   onLeave: () => void
   onNewGame: () => void
 }
 
-export function Battle({ state, opponent, onShoot, onLeave, onNewGame }: Props) {
+export function Battle({ state, opponent, onShoot, onRematch, onLeave, onNewGame }: Props) {
   const { t } = useI18n()
   const { gameOver, turn, fired, received, lastShot } = state
 
@@ -42,7 +43,7 @@ export function Battle({ state, opponent, onShoot, onLeave, onNewGame }: Props) 
 
   return (
     <section className="battle">
-      <div className="status">
+      <div className="status" aria-live="polite">
         {gameOver ? (
           <div className={`result ${gameOver.winner === 'you' ? 'won' : 'lost'}`}>
             <h2 className="turn-flag">{t(gameOver.winner === 'you' ? 'won' : 'lost')}</h2>
@@ -52,13 +53,27 @@ export function Battle({ state, opponent, onShoot, onLeave, onNewGame }: Props) 
                 { nick: opponent },
               )}
             </p>
-            {Object.keys(ghosts).length > 0 && <p className="hint">{t('revealHint', { nick: opponent })}</p>}
-            <button className="primary" onClick={onNewGame}>
-              {t('newGame')}
-            </button>
+            {Object.keys(ghosts).length > 0 && (
+              <p className="hint">{t('revealHint', { nick: opponent })}</p>
+            )}
+            {state.opponentGone ? (
+              gameOver.reason !== 'resign' && <p>{t('opponentLeft', { nick: opponent })}</p>
+            ) : state.rematchSent ? (
+              <p>{t('rematchWaiting', { nick: opponent })}</p>
+            ) : (
+              state.rematchOffered && <p>{t('rematchOffered', { nick: opponent })}</p>
+            )}
+            <div className="actions">
+              {!state.opponentGone && !state.rematchSent && (
+                <button className="primary" onClick={onRematch}>
+                  {state.rematchOffered ? t('acceptRematch') : t('rematch')}
+                </button>
+              )}
+              <button onClick={onNewGame}>{t('newGame')}</button>
+            </div>
           </div>
         ) : (
-          <div className={`turn ${turn === 'you' ? 'mine' : 'theirs'}`} aria-live="polite">
+          <div className={`turn ${turn === 'you' ? 'mine' : 'theirs'}`}>
             <h2 className="turn-flag" key={turn ?? 'none'}>
               {turn === 'you' ? t('yourTurn') : t('theirTurn', { nick: opponent })}
             </h2>
@@ -66,7 +81,7 @@ export function Battle({ state, opponent, onShoot, onLeave, onNewGame }: Props) 
           </div>
         )}
         {!gameOver && (
-          <p className="last-shot" role="status">
+          <p className="last-shot">
             {announce}
           </p>
         )}

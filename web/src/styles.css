@@ -127,6 +127,29 @@ a {
   padding: calc(var(--q) * 1.5) 0 var(--q);
 }
 
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.sound-toggle {
+  font-size: 0.9rem;
+  font-weight: 400;
+  padding: 0.2rem 0.6rem;
+  border-width: 1px;
+  border-radius: 4px;
+}
+
+.sound-toggle[aria-pressed='true'] {
+  background: #eef2fb;
+  font-weight: 700;
+}
+
+.result .actions {
+  margin-top: 0.5rem;
+}
+
 .lang select {
   font: inherit;
   font-size: 0.9rem;
