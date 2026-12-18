@@ -33,6 +33,8 @@ deve girare con **un solo worker**: le stanze vivono in RAM. Variabili d'ambient
 `.env.example`.
 
 Note sul protocollo oltre la spec:
+- `create_room` accetta `adjacent` (bool, facoltativo): se le navi possono toccarsi in quella
+  stanza. Se manca vale `ALLOW_ADJACENT_SHIPS`. `room_joined` e `state` lo riportano.
 - `room_joined` contiene anche `level` (null in PvP).
 - `opponent_left` (server → client): a partita finita l'avversario è uscito o ha perso la
   connessione, quindi la rivincita non è possibile; se rientra arriva `opponent_reconnected`.
@@ -82,6 +84,9 @@ cd server
 Mosse medie per affondare una flotta casuale (1000 partite, seed 42): livello 1 ≈ 95,
 livello 2 ≈ 59, livello 3 ≈ 52, livello 4 ≈ 44. Negli scontri diretti ogni livello batte
 il precedente (98%, 67%, 70%).
+
+Con `--no-adjacent` (navi mai a contatto; i livelli 2-4 escludono l'acqua attorno alle navi
+affondate), 500 partite: livello 1 ≈ 95, 2 ≈ 50, 3 ≈ 44, 4 ≈ 38; scontri diretti 100%, 69%, 76%.
 
 ## Docker
 
@@ -143,6 +148,10 @@ la connessione `wss://…/ws` in stato 101 che resta aperta durante la partita.
 
 ## Come si gioca
 
+- **Regola**: in lobby scegli se le navi possono toccarsi (default sì). Vale per la partita
+  che crei, anche online; chi entra con il link vede la regola nel piazzamento e in battaglia.
+- **Come leggere la partita**: il pulsante sotto il turno apre una finestra con la legenda dei
+  segni (acqua, colpita, affondata, ultimo colpo, acqua sicura) e le regole della stanza.
 - **Contro il computer**: scegli il livello (Facile, Medio, Difficile, Esperto) e premi Gioca.
 - **Contro un amico**: "Crea partita online" e manda il link `/r/CODICE` (o il codice).
 - Piazzamento con mouse, tocco o tastiera (frecce + Invio, R per ruotare), oppure "Disponi a caso".
