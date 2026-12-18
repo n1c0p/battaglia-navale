@@ -47,7 +47,18 @@ Full specification: [English](docs/SPEC.en.md) | [Italiano (original)](docs/SPEC
 
 ## Project layout
 
-- `server/`: FastAPI; game logic (`game.py`) and AI (`ai.py`) in plain Python, tested with pytest.
+- `server/app/`: the server, one class per file, grouped by package:
+
+  ```
+  main.py, config.py   FastAPI app (/ws, /healthz, static files) and settings
+  game/                game logic in plain Python: Rules, Ship, ShotResult, Board, Game, GameError
+  ai/                  AI levels: base (1), hunt_target (2), parity (3), probability (4)
+  protocol/            WebSocket protocol: validated fields and pydantic messages, parse()
+  rooms/               in-memory rooms: Conn, Player, Room, RoomManager
+  ws/                  WebSocket connections: Connection and the handler
+  ```
+
+  `game/` and `ai/` do not depend on FastAPI. Tests in `server/tests/` (pytest).
 - `web/`: React + TypeScript + Vite client, tested with vitest.
 - `deploy/`: production compose file, deploy script, nginx template.
 

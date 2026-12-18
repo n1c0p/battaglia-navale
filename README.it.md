@@ -51,7 +51,18 @@ Gli screenshot mostrano l'interfaccia in inglese; quella italiana è identica ne
 
 ## Struttura del progetto
 
-- `server/`: FastAPI; logica di gioco (`game.py`) e IA (`ai.py`) in Python puro, test con pytest.
+- `server/app/`: il server, una classe per file, raggruppate per pacchetto:
+
+  ```
+  main.py, config.py   app FastAPI (/ws, /healthz, file statici) e configurazione
+  game/                logica di gioco in Python puro: Rules, Ship, ShotResult, Board, Game, GameError
+  ai/                  livelli dell'IA: base (1), hunt_target (2), parity (3), probability (4)
+  protocol/            protocollo WebSocket: campi validati e messaggi pydantic, parse()
+  rooms/               stanze in memoria: Conn, Player, Room, RoomManager
+  ws/                  connessioni WebSocket: Connection e handler
+  ```
+
+  `game/` e `ai/` non dipendono da FastAPI. Test in `server/tests/` (pytest).
 - `web/`: client React + TypeScript + Vite, test con vitest.
 - `deploy/`: compose di produzione, script di deploy, modello di configurazione nginx.
 

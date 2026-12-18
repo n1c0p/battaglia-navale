@@ -1,28 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicola Palmieri
-"""Protocollo WebSocket v1: modelli pydantic dei messaggi client -> server.
-
-I messaggi server -> client sono dict semplici costruiti in rooms.py / ws_handler.py.
-"""
+"""Modelli pydantic dei messaggi client -> server (protocollo v1)."""
 
 from __future__ import annotations
 
-import unicodedata
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-
-def _clean_nick(v: str) -> str:
-    v = "".join(ch for ch in v if not unicodedata.category(ch).startswith("C")).strip()
-    if not 1 <= len(v) <= 20:
-        raise ValueError("il nickname deve avere da 1 a 20 caratteri")
-    return v
-
-
-Nick = Annotated[str, Field(max_length=100), AfterValidator(_clean_nick)]
-RoomCode = Annotated[str, Field(pattern=r"^[A-Za-z0-9]{5}$"), AfterValidator(lambda v: v.upper())]
-Coord = Annotated[int, Field(ge=0, le=99)]  # i limiti veri li controlla game.py
+from app.protocol.fields import Coord, Nick, RoomCode
 
 
 class _Msg(BaseModel):
@@ -89,13 +75,3 @@ ClientMessage = Annotated[
     CreateRoom | JoinRoom | Resume | Place | Shoot | Rematch | Leave | Ping,
     Field(discriminator="t"),
 ]
-_adapter: TypeAdapter[ClientMessage] = TypeAdapter(ClientMessage)
-
-
-def parse(text: str) -> ClientMessage:
-    """Valida un frame JSON. Solleva pydantic.ValidationError se non valido."""
-    return _adapter.validate_json(text)
-
-
-def error(code: str, message: str = "") -> dict:
-    return {"t": "error", "code": code, "message": message or code}

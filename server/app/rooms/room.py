@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Nicola Palmieri
-"""Stanze in memoria: giocatori, token, turni, disconnessioni, IA, pulizia.
+"""Stanza: giocatori, partita, IA, turni e disconnessioni.
 
 Ogni metodo pubblico di Room va chiamato tenendo `room.lock`: gli eventi di una
 stanza sono elaborati uno alla volta (niente race tra due `shoot` simultanei).
@@ -10,40 +10,22 @@ I task in background (mossa IA, grazia, timeout di turno) prendono il lock da sÃ
 from __future__ import annotations
 
 import asyncio
-import dataclasses
 import logging
 import secrets
 import time
 from collections.abc import Coroutine
-from typing import Any, Literal, Protocol
+from typing import Any, Literal
 
 from app import config
 from app.ai import AI, make_ai
 from app.game import Board, Game, GameError, Rules, Ship, ShotResult
+from app.rooms.conn import Conn
+from app.rooms.player import Player
 
 log = logging.getLogger("battaglianavale.rooms")
 
-CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"  # senza 0/O e 1/I/L
-CODE_LEN = 5
+
 ACTIVE = ("placement", "battle")
-
-
-class Conn(Protocol):
-    async def send(self, msg: dict) -> None: ...
-
-
-class Player:
-    def __init__(self, nick: str):
-        self.nick = nick
-        self.token = secrets.token_urlsafe(24)  # unica credenziale, mai inviata all'avversario
-        self.conn: Conn | None = None
-        self.left = False
-        self.rematch = False
-        self.grace_task: asyncio.Task | None = None
-
-    async def send(self, msg: dict) -> None:
-        if self.conn is not None:
-            await self.conn.send(msg)
 
 
 def _who(viewer: int, actor: int) -> Literal["you", "opp"]:
@@ -314,53 +296,3 @@ class Room:
         if g.phase == "finished":
             state["game_over"] = self._game_over(i)
         return state
-
-
-class RoomManager:
-    def __init__(self) -> None:
-        self.rooms: dict[str, Room] = {}
-
-    def create(
-        self, mode: Literal["pvp", "ai"], level: int | None, adjacent: bool | None = None
-    ) -> Room:
-        if len(self.rooms) >= config.MAX_ROOMS:
-            raise GameError("room_full", "troppe stanze attive, riprova piÃ¹ tardi")
-        while True:
-            code = "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LEN))
-            if code not in self.rooms:
-                break
-        rules = config.RULES
-        if adjacent is not None:
-            rules = dataclasses.replace(rules, allow_adjacent=adjacent)
-        room = self.rooms[code] = Room(code, mode, level if mode == "ai" else None, rules)
-        log.info(
-            "room_created room=%s mode=%s level=%s adjacent=%s",
-            code,
-            mode,
-            room.level,
-            rules.allow_adjacent,
-        )
-        return room
-
-    def get(self, code: str) -> Room:
-        room = self.rooms.get(code)
-        if room is None:
-            raise GameError("room_not_found", "stanza inesistente o scaduta")
-        return room
-
-    def delete(self, code: str) -> None:
-        room = self.rooms.pop(code, None)
-        if room:
-            room.close()
-            log.info("room_deleted room=%s", code)
-
-    def cleanup(self, now: float | None = None) -> None:
-        now = time.monotonic() if now is None else now
-        for code, room in list(self.rooms.items()):
-            idle = now - room.last_activity
-            if (
-                idle > config.IDLE_TTL_S
-                or (room.phase == "waiting" and idle > config.WAITING_TTL_S)
-                or (room.phase == "finished" and not room.connected())
-            ):
-                self.delete(code)

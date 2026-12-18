@@ -5,7 +5,6 @@
 from __future__ import annotations
 
 import logging
-import time
 
 from fastapi import WebSocket
 from pydantic import ValidationError
@@ -25,10 +24,14 @@ from app.protocol import (
     parse,
 )
 from app.rooms import Player, Room, RoomManager
+from app.ws.connection import Connection
 
 log = logging.getLogger("battaglianavale.ws")
 
+
 POLICY_VIOLATION = 1008
+
+
 REPLACED = 4000  # sessione ripresa da un'altra connessione
 
 
@@ -36,32 +39,6 @@ def client_ip(ws: WebSocket) -> str:
     # nginx aggiunge l'IP reale in coda a X-Forwarded-For; usato solo per i log
     xff = ws.headers.get("x-forwarded-for", "")
     return xff.rsplit(",", 1)[-1].strip() or (ws.client.host if ws.client else "?")
-
-
-class Connection:
-    def __init__(self, ws: WebSocket):
-        self.ws = ws
-        self.code: str | None = None  # stanza corrente
-        self.idx = 0  # 0 = A, 1 = B
-        self.tokens = float(config.RATE_BURST)
-        self.last = time.monotonic()
-        self.violations = 0
-
-    async def send(self, msg: dict) -> None:
-        try:
-            await self.ws.send_json(msg)
-        except Exception:  # connessione già chiusa: ci pensa disconnect/grazia
-            pass
-
-    def allow(self) -> bool:
-        """Token bucket: RATE_PER_S messaggi/s, burst RATE_BURST."""
-        now = time.monotonic()
-        self.tokens = min(config.RATE_BURST, self.tokens + (now - self.last) * config.RATE_PER_S)
-        self.last = now
-        if self.tokens < 1:
-            return False
-        self.tokens -= 1
-        return True
 
 
 async def handle(ws: WebSocket, manager: RoomManager) -> None:
