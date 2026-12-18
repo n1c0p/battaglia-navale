@@ -63,7 +63,20 @@ Gli screenshot mostrano l'interfaccia in inglese; quella italiana è identica ne
   ```
 
   `game/` e `ai/` non dipendono da FastAPI. Test in `server/tests/` (pytest).
-- `web/`: client React + TypeScript + Vite, test con vitest.
+- `web/src/`: il client React + TypeScript + Vite, un componente per file:
+
+  ```
+  App.tsx              solo composizione: provider della lingua, layout, schermata corrente
+  hooks/               useGame (stato, connessione, azioni del giocatore), useGameSounds, useDocumentMeta
+  lib/storage.ts       cosa salva il browser: nickname, token di sessione, link di invito
+  layout/              Header, SoundToggle, LanguageSelect, Banners, ErrorToast, ReplacedOverlay,
+                       Footer, Screen (sceglie la schermata in base alla fase)
+  screens/             lobby/, waiting/, placement/, battle/: una cartella per schermata
+  components/          condivisi: Board, Legend, LegendSample, LeaveButton
+  state/  net/  i18n/  reducer e tipi del protocollo, WebSocket con riconnessione, traduzioni
+  ```
+
+  Test in `web/src/state/state.test.ts` (vitest).
 - `deploy/`: compose di produzione, script di deploy, modello di configurazione nginx.
 
 ## Sviluppo

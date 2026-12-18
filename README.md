@@ -59,7 +59,20 @@ Full specification: [English](docs/SPEC.en.md) | [Italiano (original)](docs/SPEC
   ```
 
   `game/` and `ai/` do not depend on FastAPI. Tests in `server/tests/` (pytest).
-- `web/`: React + TypeScript + Vite client, tested with vitest.
+- `web/src/`: the React + TypeScript + Vite client, one component per file:
+
+  ```
+  App.tsx              composition only: language provider, layout, current screen
+  hooks/               useGame (state, connection, player actions), useGameSounds, useDocumentMeta
+  lib/storage.ts       what the browser stores: nickname, session token, invite link
+  layout/              Header, SoundToggle, LanguageSelect, Banners, ErrorToast, ReplacedOverlay,
+                       Footer, Screen (picks the screen from the game phase)
+  screens/             lobby/, waiting/, placement/, battle/: one folder per screen
+  components/          shared: Board, Legend, LegendSample, LeaveButton
+  state/  net/  i18n/  reducer and protocol types, WebSocket with reconnection, translations
+  ```
+
+  Tests in `web/src/state/state.test.ts` (vitest).
 - `deploy/`: production compose file, deploy script, nginx template.
 
 ## Development
