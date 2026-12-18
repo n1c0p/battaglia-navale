@@ -1,3 +1,5 @@
+[English](SPEC.en.md) | **Italiano**
+
 # Battaglia Navale online — Specifica di progetto
 
 Documento da usare come istruzione iniziale per Claude Code. Obiettivo: realizzare una **webapp di Battaglia Navale** con partita contro il computer (IA a più livelli) e **partita online contro un avversario reale**, pubblicata su **https://tuo-dominio.example**, in esecuzione su **Docker** dietro un **nginx già attivo** sulla VPS.
