@@ -28,3 +28,6 @@ guide-vps/
 # Varie
 *.log
 coverage/
+
+# Configurazione locale di Claude Code
+.claude/
